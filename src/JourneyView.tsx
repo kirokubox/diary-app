@@ -1,5 +1,5 @@
-import { journeySummary } from "./journey";
-import type { ReactNode } from "react";
+import { journeyMonthLine, journeySummary } from "./journey";
+import { useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import type { DiaryEntry } from "./types";
 
@@ -7,6 +7,8 @@ import type { DiaryEntry } from "./types";
 // 一般アプリの統計画面と同じく「数字のタイル → 縦の棒グラフ → 累計のタイル」。0字の月を行で並べない。
 export function JourneyView({ entries, today, onOpenSettings, onOpenMonth, children }: { entries: readonly DiaryEntry[]; today: string; onOpenSettings: () => void; onOpenMonth: (month: string) => void; children?: ReactNode }) {
   const journey = journeySummary(entries, today);
+  // 月ごとの文字数で押した月（v3.2.0）。開いたときは何も選ばない。同じ月をもう一度押すと閉じる
+  const [picked, setPicked] = useState<string | null>(null);
   const maximum = Math.max(1, ...journey.currentMonths.map((item) => item.characters), ...journey.previousMonths.map((item) => item.characters));
   const monthNumber = (month: string) => Number(month.slice(5));
   const monthName = (month: string) => `${monthNumber(month)}月`;
@@ -35,19 +37,35 @@ export function JourneyView({ entries, today, onOpenSettings, onOpenMonth, child
       <section className="card journey-card">
         <h2>月ごとの文字数</h2>
         <p className="subtle">{range}</p>
-        <div className="journey-chart" role="img" aria-label="月ごとの文字数の棒グラフ">
+        {/* v3.2.0：月の列（今年と去年の2本で1列）を押すと、グラフのすぐ下にその月と去年の同じ月の数字が出る。
+            数字が title（パソコンでカーソルを乗せたときだけ出る表示）にしか無く、スマホでは見られなかったため */}
+        <div className={`journey-chart${picked ? " has-pick" : ""}`} role="group" aria-label="月ごとの文字数の棒グラフ（押すと下に数字）">
           {journey.currentMonths.map((current, index) => {
-            const previous = journey.previousMonths[index].characters;
+            const previousMonth = journey.previousMonths[index];
+            const previous = previousMonth.characters;
             const isNow = current.month === now.month;
-            return <div className="journey-col" key={current.month}>
-              <div className="journey-col-bars">
-                <div className={`journey-vbar previous${previous === 0 ? " empty" : ""}`} style={{ height: `${previous / maximum * 100}%` }} title={`去年の${monthName(current.month)} ${previous.toLocaleString()}字`} />
-                <div className={`journey-vbar${isNow ? " now" : ""}${current.characters === 0 ? " empty" : ""}`} style={{ height: `${current.characters / maximum * 100}%` }} title={`${monthName(current.month)} ${current.characters.toLocaleString()}字`} />
-              </div>
+            const on = picked === current.month;
+            return <button type="button" className={`journey-col${on ? " picked" : ""}`} key={current.month} aria-pressed={on}
+              aria-label={`${monthName(current.month)} ${current.characters.toLocaleString()}字、去年の${monthName(current.month)} ${previous.toLocaleString()}字`}
+              onClick={() => setPicked(on ? null : current.month)}>
+              <span className="journey-col-bars">
+                <span className={`journey-vbar previous${previous === 0 ? " empty" : ""}`} style={{ height: `${previous / maximum * 100}%` }} title={`去年の${monthName(current.month)} ${previous.toLocaleString()}字`} />
+                <span className={`journey-vbar${isNow ? " now" : ""}${current.characters === 0 ? " empty" : ""}`} style={{ height: `${current.characters / maximum * 100}%` }} title={`${monthName(current.month)} ${current.characters.toLocaleString()}字`} />
+              </span>
               <span className={`journey-col-label${isNow ? " now" : ""}`}>{monthNumber(current.month)}</span>
-            </div>;
+            </button>;
           })}
         </div>
+        {picked && (() => {
+          const index = journey.currentMonths.findIndex((item) => item.month === picked);
+          if (index < 0) return null;
+          const current = journey.currentMonths[index];
+          const previousMonth = journey.previousMonths[index];
+          return <div className="journey-pick" role="status">
+            <p><span className="journey-pick-name">{monthName(current.month)}</span><span>{journeyMonthLine(current)}</span></p>
+            <p className="previous"><span className="journey-pick-name">去年の{monthName(current.month)}</span><span>{journeyMonthLine(previousMonth)}</span></p>
+          </div>;
+        })()}
         <div className="journey-legend"><span><i className="journey-dot" />この1年</span><span><i className="journey-dot previous" />その前の年</span><span className="journey-legend-max">いちばん多い月 {maximum.toLocaleString()}字</span></div>
       </section>
       <section className="card journey-card">

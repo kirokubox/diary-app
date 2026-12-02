@@ -17,6 +17,11 @@ export function journeyMonth(entries: readonly DiaryEntry[], month: string): Jou
     photos: matching.reduce((sum, entry) => sum + entry.photos.length, 0) };
 }
 
+/** 押した月の1行（v3.2.0）：「1,234字・12日・写真3枚」。0の月も同じ形で出す */
+export function journeyMonthLine(month: JourneyMonth): string {
+  return `${month.characters.toLocaleString()}字・${month.days}日・写真${month.photos}枚`;
+}
+
 export function journeySummary(entries: readonly DiaryEntry[], today: string) {
   const month = today.slice(0, 7);
   const thisMonth = journeyMonth(entries, month);

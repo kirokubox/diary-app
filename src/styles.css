@@ -1653,3 +1653,15 @@ button.welcome-row { align-items: center; cursor: pointer; }
 .value-row + .value-row { border-top: 1px solid var(--kb-line, #e3e9ec); }
 .value-row span:last-child { color: var(--kb-text-2, #55656d); font-variant-numeric: tabular-nums; }
 .section-foot { margin: 6px 4px 0; color: var(--kb-text-2, #55656d); font-size: 0.75rem; line-height: 1.5; }
+/* v3.2.0：月ごとの文字数を押して、その月と去年の同じ月の数字を見る（列全体が押せる） */
+button.journey-col { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.journey-col:focus-visible { outline: 2px solid var(--kb-accent); outline-offset: 1px; border-radius: 3px; }
+.journey-chart.has-pick .journey-col:not(.picked) .journey-vbar { opacity: 0.35; }
+.journey-col.picked .journey-col-label { color: var(--kb-text); font-weight: 700; }
+.journey-col-bars .journey-vbar { display: block; }
+.journey-pick { margin-top: 8px; padding: 8px 10px; border-radius: var(--kb-radius-s); background: var(--kb-surface-2); font-size: var(--kb-fs-s); font-variant-numeric: tabular-nums; }
+.journey-pick p { display: flex; gap: 12px; margin: 0; }
+.journey-pick p + p { margin-top: 2px; }
+.journey-pick .previous { color: var(--kb-text-2); }
+.journey-pick-name { flex: none; min-width: 5.5em; font-weight: 700; }
+.journey-pick .previous .journey-pick-name { font-weight: 400; }

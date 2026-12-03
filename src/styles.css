@@ -60,6 +60,8 @@ textarea {
   border-radius: var(--kb-radius-m);
   padding: 11px 12px;
   background: var(--kb-surface);
+  /* iPhoneは16px未満の入力欄をタップすると画面が拡大されるため、全入力欄を16px以上にする */
+  font-size: 1rem;
 }
 
 textarea {
@@ -1195,7 +1197,7 @@ main {
   padding: 8px 0;
   background: transparent;
   color: var(--kb-text);
-  font-size: var(--kb-fs-m);
+  font-size: 1rem;
   font-weight: 400;
 }
 
@@ -1398,7 +1400,7 @@ main {
 
 .template-editor {
   min-height: 280px;
-  font-size: var(--kb-fs-m);
+  font-size: 1rem;
 }
 
 .settings-field {

@@ -1,4 +1,5 @@
 import { EntryReadOnlyContent } from "./EntryReadOnlyContent";
+import { toDateInputValue } from "./dateUtils";
 import { PeriodGoalSummary } from "./PeriodReviewUI";
 import type { DiaryEntry, MonthlyReview, WeeklyReview } from "./types";
 import { AppBar, DateSwitcher, IconButton, OverflowMenu } from "./ui";
@@ -38,12 +39,14 @@ export function ReadingView({
               編集
             </button>
             <OverflowMenu items={[
+              ...(entry.date !== toDateInputValue() ? [{ label: "今日へ移る", icon: "calendar" as const, narrowOnly: true, onSelect: () => void onMoveDate(toDateInputValue()) }] : []),
               { label: "この日をテキストで書き出す", icon: "text", onSelect: onExportMarkdown },
               { label: "報連相だけ書き出す", icon: "text", onSelect: onExportHorenso },
               { label: "設定", icon: "settings", onSelect: onOpenSettings },
             ]} />
           </>
         )}
+        {!exists && entry.date !== toDateInputValue() && <OverflowMenu compactOnly items={[{ label: "今日へ移る", icon: "calendar", onSelect: () => void onMoveDate(toDateInputValue()) }]} />}
       </AppBar>
 
       <div className="screen-body">

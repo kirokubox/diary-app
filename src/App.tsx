@@ -17,12 +17,12 @@ import { formatByteSize, makePhotoId, photoExtension, preparePhoto } from "./pho
 import { ReadingView } from "./ReadingView";
 import { WelcomeCard } from "./WelcomeCard";
 import { clearEntries, clearMonthlyReviews, clearPhotos, clearSettings, clearWeeklyReviews, deleteEntry, deletePhoto, deleteUnreferencedPhotos, getAllEntries, getAllMonthlyReviews, getAllPhotoIds, getAllPhotos, getAllWeeklyReviews, getEntry, getPhotoStorageStats, getSettings, normalizePhotoMeta, putPhoto, requestPersist, saveEntry, saveMonthlyReview, saveSettings, saveWeeklyReview } from "./storage";
-import { buildSearchSnippet } from "./summary";
+import { buildSearchHits } from "./summary";
 import { JourneyView } from "./JourneyView";
 import type { AppSettings, DiaryEntry, DiaryPhoto, MonthlyReview, SaveState, ScratchItem, TabKey, WeeklyReview } from "./types";
 import { createZipBlob, readZipEntries } from "./zip";
 import type { ZipInputFile } from "./zip";
-import { AppBar } from "./ui";
+import { AppBar, AutoGrowTextarea, confirmUnsavedChanges } from "./ui";
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>("today");
@@ -390,6 +390,7 @@ export default function App() {
   }
 
   async function openDate(date: string) {
+    if (date !== activeDate && !confirmUnsavedChanges()) return;
     if (entry && (saveState === "dirty" || saveState === "error")) {
       if (!(await persistEntry(entry))) return;
     }
@@ -402,6 +403,7 @@ export default function App() {
 
   // 一覧・検索・グラフ・メモリーカードからの遷移は閲覧モードで開く
   async function openDateForReading(date: string) {
+    if (date !== activeDate && !confirmUnsavedChanges()) return;
     if (entry && (saveState === "dirty" || saveState === "error")) {
       if (!(await persistEntry(entry))) return;
     }
@@ -976,6 +978,13 @@ export default function App() {
     notify("週目標のテンプレートを保存しました");
   }
 
+  function closeSettings() {
+    if (!confirmUnsavedChanges()) return;
+    setTemplateDraft(settings.template);
+    setWeeklyGoalTemplateDraft(settings.weeklyGoalTemplate);
+    setSettingsOpen(false);
+  }
+
   async function resetWeeklyGoalTemplate() {
     const next = { ...settings, weeklyGoalTemplate: DEFAULT_WEEKLY_GOAL_TEMPLATE };
     setSettings(next);
@@ -1027,11 +1036,11 @@ export default function App() {
               entry={entry}
               exists={entryExists}
               onMoveDate={openDateForReading}
-              onBack={() => setTab("list")}
+              onBack={() => { if (confirmUnsavedChanges()) setTab("list"); }}
               onStartEditing={startEditing}
               onExportMarkdown={exportEntryMarkdownWithoutSave}
               onExportHorenso={exportHorensoWithoutSave}
-              onOpenSettings={() => setSettingsOpen(true)}
+              onOpenSettings={() => { if (confirmUnsavedChanges()) setSettingsOpen(true); }}
               weeklyReview={weeklyReviews.find((item) => item.weekStart === weekStartOf(entry.date))}
               monthlyReview={monthlyReviews.find((item) => item.month === monthOf(entry.date))}
             />
@@ -1046,7 +1055,7 @@ export default function App() {
               onExportHorenso={() => void exportHorenso()}
               onMoveDate={openDate}
               onDelete={() => void removeCurrentEntry()}
-              onOpenSettings={() => setSettingsOpen(true)}
+              onOpenSettings={() => { if (confirmUnsavedChanges()) setSettingsOpen(true); }}
               initialBodyExpanded={initialBodyExpanded}
               bodyOpenVersion={bodyOpenVersion}
               photoBusy={photoBusy}
@@ -1059,7 +1068,7 @@ export default function App() {
               onSaveMonthlyReview={persistMonthlyReview}
               weeklyGoalTemplate={settings.weeklyGoalTemplate}
               inlineMemories={inlineMemories}
-              welcome={showWelcome ? <WelcomeCard onOpenList={() => setTab("list")} onOpenSettings={() => setSettingsOpen(true)} /> : null}
+              welcome={showWelcome ? <WelcomeCard onOpenList={() => { if (confirmUnsavedChanges()) setTab("list"); }} onOpenSettings={() => { if (confirmUnsavedChanges()) setSettingsOpen(true); }} /> : null}
             />
           )
         )}
@@ -1069,8 +1078,8 @@ export default function App() {
             <AppBar>
               <h1 className="app-bar-title">一覧</h1>
               <span className="spacer" />
-              <span className="count">{isSearching ? searchResults.length : entries.length}件</span>
-              <button type="button" className="icon-btn" aria-label="設定" onClick={() => setSettingsOpen(true)}><Icon name="settings" size={20} /></button>
+              {(!isSearching || searchResults.length > 0) && <span className="count nowrap">{isSearching ? searchResults.length : entries.length}件</span>}
+              <button type="button" className="icon-btn" aria-label="設定" onClick={() => { if (confirmUnsavedChanges()) setSettingsOpen(true); }}><Icon name="settings" size={20} /></button>
             </AppBar>
 
             <div className="screen-body">
@@ -1122,14 +1131,14 @@ export default function App() {
 
               {isSearching ? (
                 searchResults.length === 0 ? (
-                  <p className="empty">見つかりませんでした。</p>
+                  <p className="empty">見つかりませんでした。<br />ことばを短くするか、期間を外してみてください。</p>
                 ) : (
                   <div className="card list-rows">
                     {searchResults.map((item) => (
                       <CompactEntryCard
                         entry={item}
                         key={item.id}
-                        snippet={buildSearchSnippet(item, query)}
+                        hits={buildSearchHits(item, query)}
                         onOpen={openDateForReading}
                       />
                     ))}
@@ -1182,14 +1191,14 @@ export default function App() {
           </div>
         )}
 
-        {!settingsOpen && tab === "journey" && <JourneyView entries={entries} today={toDateInputValue()} onOpenSettings={() => setSettingsOpen(true)} onOpenMonth={(month) => { setTab("list"); setQuery(""); setFromDate(`${month}-01`); setToDate(addDays(`${addMonths(month, 1)}-01`, -1)); setFilterOpen(true); }}>
+        {!settingsOpen && tab === "journey" && <JourneyView entries={entries} today={toDateInputValue()} onOpenSettings={() => { if (confirmUnsavedChanges()) setSettingsOpen(true); }} onOpenMonth={(month) => { if (!confirmUnsavedChanges()) return; setTab("list"); setQuery(""); setFromDate(`${month}-01`); setToDate(addDays(`${addMonths(month, 1)}-01`, -1)); setFilterOpen(true); }}>
           <MonthlyReviewHub selectedMonth={selectedReviewMonth} onMonthChange={setSelectedReviewMonth} weeklyReviews={weeklyReviews} monthlyReviews={monthlyReviews} onSaveWeekly={persistWeeklyReview} onSaveMonthly={persistMonthlyReview} weeklyGoalTemplate={settings.weeklyGoalTemplate} />
         </JourneyView>}
 
         {settingsOpen && (
           <div className="screen settings-screen">
             <AppBar>
-              <button type="button" className="icon-btn" aria-label="戻る" onClick={() => setSettingsOpen(false)}><Icon name="chevron-left" size={22} /></button>
+              <button type="button" className="icon-btn" aria-label="戻る" onClick={closeSettings}><Icon name="chevron-left" size={22} /></button>
               <h1 className="app-bar-title">設定</h1>
             </AppBar>
 
@@ -1197,7 +1206,7 @@ export default function App() {
               <section className="list-section">
                 <h2 className="section-title">振り返りの見出し</h2>
                 <details className="card details">
-                  <summary>
+                  <summary onClick={(event) => { if (!(event.currentTarget.parentElement as HTMLDetailsElement | null)?.open) return; if (templateDraft !== settings.template && !window.confirm("保存していない入力があります。このまま閉じますか？")) { event.preventDefault(); return; } setTemplateDraft(settings.template); }}>
                     見出しを選ぶ・変える
                     <Icon name="chevron-down" size={18} />
                   </summary>
@@ -1216,16 +1225,17 @@ export default function App() {
                         </button>
                       ))}
                     </div>
-                    <textarea
+                    <AutoGrowTextarea
                       aria-label="振り返りの見出し"
                       className="template-editor"
+                      data-unsaved={templateDraft !== settings.template}
                       value={templateDraft}
                       onChange={(event) => setTemplateDraft(event.target.value)}
                     />
                     <p className="help">
                       ひな形を選ぶと編集欄に読み込みます。「保存」を押すまで変わりません。保存しても書いた日記は変わらず、新しい日の本文にだけ使います。
                     </p>
-                    <div className="action-row">
+                    <div className="action-row settings-save-bar">
                       <button className="btn primary" onClick={saveTemplate} type="button">
                         保存
                       </button>
@@ -1237,19 +1247,20 @@ export default function App() {
               <section className="list-section">
                 <h2 className="section-title">週目標の見出し</h2>
                 <details className="card details">
-                  <summary>
+                  <summary onClick={(event) => { if (!(event.currentTarget.parentElement as HTMLDetailsElement | null)?.open) return; if (weeklyGoalTemplateDraft !== settings.weeklyGoalTemplate && !window.confirm("保存していない入力があります。このまま閉じますか？")) { event.preventDefault(); return; } setWeeklyGoalTemplateDraft(settings.weeklyGoalTemplate); }}>
                     見出しを選ぶ・変える
                     <Icon name="chevron-down" size={18} />
                   </summary>
                   <div className="details-body">
-                    <textarea
+                    <AutoGrowTextarea
                       aria-label="週目標の見出し"
                       className="template-editor"
+                      data-unsaved={weeklyGoalTemplateDraft !== settings.weeklyGoalTemplate}
                       value={weeklyGoalTemplateDraft}
                       onChange={(event) => setWeeklyGoalTemplateDraft(event.target.value)}
                     />
                     <p className="help">来週の目標が空のときだけ入力欄へ出します。保存済みの目標は変更しません。</p>
-                    <div className="action-row">
+                    <div className="action-row settings-save-bar">
                       <button className="btn primary" onClick={saveWeeklyGoalTemplate} type="button">保存</button>
                       <button className="btn" onClick={resetWeeklyGoalTemplate} type="button">最初の状態に戻す</button>
                     </div>
@@ -1508,7 +1519,7 @@ export default function App() {
                       <li>バックアップは元に戻すためのもの、テキストの書き出しは読み返す・AIに渡すためのものです。</li>
                       <li>写真が入るのは「写真つきバックアップ」だけです。</li>
                     </ul>
-                    <p className="subtle">バージョン {APP_VERSION}</p>
+                    <p className="subtle nowrap">バージョン {APP_VERSION}</p>
                   </div>
                 </details>
               </section>
@@ -1544,6 +1555,7 @@ export default function App() {
             key={item.key}
             type="button"
             onClick={() => {
+              if (!confirmUnsavedChanges()) return;
               if (item.key === "today") setEntryViewMode("edit");
               setTab(item.key);
             }}

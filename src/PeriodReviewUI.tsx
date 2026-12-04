@@ -12,7 +12,7 @@ import {
 } from "./dateUtils";
 import { Icon } from "./Icon";
 import { formatWeekRange, weeklyGoalSummary } from "./periodReviews";
-import { IconButton } from "./ui";
+import { AutoGrowTextarea, confirmUnsavedChanges, IconButton } from "./ui";
 import type { MonthlyReview, WeeklyReview } from "./types";
 
 type SaveWeekly = (weekStart: string, goalTheme: string, reflection: string) => void | Promise<void>;
@@ -72,6 +72,7 @@ function BoundaryPanel({
   const [reflectionDraft, setReflectionDraft] = useState(reflection);
   const [goalDraft, setGoalDraft] = useState(goalTheme.trim() ? goalTheme : goalTemplate ?? "");
   const [saving, setSaving] = useState(false);
+  const dirty = reflectionDraft !== reflection || goalDraft !== (goalTheme.trim() ? goalTheme : goalTemplate ?? "");
 
   useEffect(() => {
     setOpen(false);
@@ -89,9 +90,17 @@ function BoundaryPanel({
     }
   }
 
+  function toggleOpen() {
+    if (!open) { setOpen(true); return; }
+    if (dirty && !window.confirm("保存していない入力があります。このまま閉じますか？")) return;
+    setReflectionDraft(reflection);
+    setGoalDraft(goalTheme.trim() ? goalTheme : goalTemplate ?? "");
+    setOpen(false);
+  }
+
   return (
     <div className="boundary-review">
-      <button className="btn dashed wide" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+      <button className="btn dashed wide" type="button" aria-expanded={open} onClick={toggleOpen}>
         <Icon name={open ? "x" : "pencil"} size={16} />
         {open ? "閉じる" : title}
       </button>
@@ -99,8 +108,9 @@ function BoundaryPanel({
         <div className="period-editor-panel">
           <label>
             {reflectionLabel}
-            <textarea
+            <AutoGrowTextarea
               className="period-reflection-input"
+              data-unsaved={reflectionDraft !== reflection}
               value={reflectionDraft}
               onChange={(event) => setReflectionDraft(event.target.value)}
               placeholder="その期間をどう捉えたか、自分の言葉で書く"
@@ -108,16 +118,18 @@ function BoundaryPanel({
           </label>
           <label>
             {goalLabel}
-            <textarea
+            <AutoGrowTextarea
               className="period-goal-input"
+              data-unsaved={goalDraft !== (goalTheme.trim() ? goalTheme : goalTemplate ?? "")}
               value={goalDraft}
               onChange={(event) => setGoalDraft(event.target.value)}
               placeholder="理由、迷い、優先順位も含めて書く"
             />
           </label>
-          <button className="btn primary" type="button" disabled={saving} onClick={() => void save()}>
-            {saving ? "保存中" : "原文のまま保存"}
-          </button>
+          <p className="help">書いた文は、まとめ直さずそのまま保存します。</p>
+          <div className="period-save-bar"><button className="btn primary" type="button" disabled={saving} onClick={() => void save()}>
+            {saving ? "保存中" : "保存"}
+          </button></div>
         </div>
       )}
     </div>
@@ -154,6 +166,7 @@ export function BoundaryReviewEntries({
     <section className="period-entry-area">
       {isSunday(date) && (
         <BoundaryPanel
+          key={`${date}-week`}
           title="今週の振り返りと来週の目標を書く"
           reflectionLabel="今週の振り返り"
           goalLabel="来週の目標・テーマ"
@@ -168,6 +181,7 @@ export function BoundaryReviewEntries({
       )}
       {isLastDayOfMonth(date) && (
         <BoundaryPanel
+          key={`${date}-month-end`}
           title="今月の振り返りと来月の目標を書く"
           reflectionLabel="今月の振り返り"
           goalLabel="来月の目標・テーマ"
@@ -181,6 +195,7 @@ export function BoundaryReviewEntries({
       )}
       {isFirstDayOfMonth(date) && (
         <BoundaryPanel
+          key={`${date}-month-start`}
           title="先月の振り返りと今月の目標を書く"
           reflectionLabel="先月の振り返り"
           goalLabel="今月の目標・テーマ"
@@ -215,6 +230,7 @@ function ReviewAccordion({
   const [editing, setEditing] = useState(false);
   const [goalDraft, setGoalDraft] = useState(goalTheme.trim() ? goalTheme : goalTemplate ?? "");
   const [reflectionDraft, setReflectionDraft] = useState(reflection);
+  const dirty = goalDraft !== (goalTheme.trim() ? goalTheme : goalTemplate ?? "") || reflectionDraft !== reflection;
 
   useEffect(() => {
     setOpen(false);
@@ -229,9 +245,16 @@ function ReviewAccordion({
     setOpen(true);
   }
 
+  function cancelEditing() {
+    if (dirty && !window.confirm("保存していない入力があります。このまま閉じますか？")) return;
+    setGoalDraft(goalTheme.trim() ? goalTheme : goalTemplate ?? "");
+    setReflectionDraft(reflection);
+    setEditing(false);
+  }
+
   return (
     <article className="period-record">
-      <button className="period-record-heading" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+      <button className="period-record-heading" type="button" aria-expanded={open} onClick={() => { if (open && editing) { if (dirty && !window.confirm("保存していない入力があります。このまま閉じますか？")) return; setGoalDraft(goalTheme.trim() ? goalTheme : goalTemplate ?? ""); setReflectionDraft(reflection); setEditing(false); } setOpen(!open); }}>
         <span className={open ? "fold-caret open" : "fold-caret"}>
           <Icon name="chevron-right" size={18} />
         </span>
@@ -254,15 +277,16 @@ function ReviewAccordion({
         <div className="period-editor-panel">
           <label>
             目標・テーマ
-            <textarea className="period-goal-input" value={goalDraft} onChange={(event) => setGoalDraft(event.target.value)} />
+            <AutoGrowTextarea className="period-goal-input" data-unsaved={goalDraft !== (goalTheme.trim() ? goalTheme : goalTemplate ?? "")} value={goalDraft} onChange={(event) => setGoalDraft(event.target.value)} />
           </label>
           <label>
             振り返り
-            <textarea className="period-reflection-input" value={reflectionDraft} onChange={(event) => setReflectionDraft(event.target.value)} />
+            <AutoGrowTextarea className="period-reflection-input" data-unsaved={reflectionDraft !== reflection} value={reflectionDraft} onChange={(event) => setReflectionDraft(event.target.value)} />
           </label>
-          <div className="action-row">
-            <button className="btn primary" type="button" onClick={() => void save()}>原文のまま保存</button>
-            <button className="btn" type="button" onClick={() => setEditing(false)}>キャンセル</button>
+          <p className="help">書いた文は、まとめ直さずそのまま保存します。</p>
+          <div className="action-row period-save-bar">
+            <button className="btn primary" type="button" onClick={() => void save()}>保存</button>
+            <button className="btn" type="button" onClick={cancelEditing}>キャンセル</button>
           </div>
         </div>
       )}
@@ -295,7 +319,7 @@ export function MonthlyReviewHub({
 
   return (
     <section className="fold monthly-review-hub">
-      <button className="fold-head" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+      <button className="fold-head" type="button" aria-expanded={open} onClick={() => { if (!open || confirmUnsavedChanges()) setOpen(!open); }}>
         <span className={open ? "fold-caret open" : "fold-caret"}>
           <Icon name="chevron-right" size={18} />
         </span>
@@ -305,7 +329,7 @@ export function MonthlyReviewHub({
       {open && (
         <div className="hub-body">
           <div className="month-switcher">
-            <IconButton icon="chevron-left" label="前の月" onClick={() => onMonthChange(addMonths(selectedMonth, -1))} />
+            <IconButton icon="chevron-left" label="前の月" onClick={() => { if (confirmUnsavedChanges()) onMonthChange(addMonths(selectedMonth, -1)); }} />
             <label className="date-jump">
               <span className="date-label">{monthLabel}</span>
               <input
@@ -313,11 +337,11 @@ export function MonthlyReviewHub({
                 type="month"
                 value={selectedMonth}
                 onChange={(event) => {
-                  if (event.target.value) onMonthChange(event.target.value);
+                  if (event.target.value && confirmUnsavedChanges()) onMonthChange(event.target.value);
                 }}
               />
             </label>
-            <IconButton icon="chevron-right" label="次の月" onClick={() => onMonthChange(addMonths(selectedMonth, 1))} />
+            <IconButton icon="chevron-right" label="次の月" onClick={() => { if (confirmUnsavedChanges()) onMonthChange(addMonths(selectedMonth, 1)); }} />
           </div>
           <div className="period-record-list">
             <ReviewAccordion

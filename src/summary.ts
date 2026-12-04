@@ -1,4 +1,5 @@
 import type { DiaryEntry } from "./types";
+import { timeOnly } from "./dateUtils";
 
 // カードの起床・睡眠メタと重複するため、サマリー候補から外すラベル
 const EXCLUDED_LABELS = ["起床", "睡眠時間", "仮眠"];
@@ -138,31 +139,73 @@ export function classifyBodyLines(body: string): BodyLine[] {
   });
 }
 
-export type SearchSnippet = {
+export type SearchHit = {
+  place: string;
   before: string;
   match: string;
   after: string;
 };
 
-// body → 日記 → らくがきメモの順で最初の一致箇所の前後を返す
-export function buildSearchSnippet(entry: DiaryEntry, query: string): SearchSnippet | null {
+function hitFromLine(place: string, line: string, query: string): SearchHit | null {
+  const index = line.toLowerCase().indexOf(query);
+  if (index < 0) return null;
+  const start = Math.max(0, index - 18);
+  const end = Math.min(line.length, index + query.length + 38);
+  return {
+    place,
+    before: `${start > 0 ? "…" : ""}${line.slice(start, index)}`,
+    match: line.slice(index, index + query.length),
+    after: `${line.slice(index + query.length, end)}${end < line.length ? "…" : ""}`,
+  };
+}
+
+// 検索対象の行ごとに場所を付ける。検索の絞り込み条件そのものは App 側で維持する。
+export function buildSearchHits(entry: DiaryEntry, query: string): { first: SearchHit; more: number } | null {
   const normalizedQuery = query.trim().toLowerCase();
   if (!normalizedQuery) return null;
-  const sources = [entry.body, entry.scratch, ...entry.scratchItems.map((item) => item.text)];
-  for (const source of sources) {
-    if (!source) continue;
-    const compact = compactWhitespace(source);
-    const index = compact.toLowerCase().indexOf(normalizedQuery);
-    if (index < 0) continue;
-    const beforeStart = Math.max(0, index - 18);
-    const afterEnd = Math.min(compact.length, index + normalizedQuery.length + 38);
-    return {
-      before: `${beforeStart > 0 ? "…" : ""}${compact.slice(beforeStart, index)}`,
-      match: compact.slice(index, index + normalizedQuery.length),
-      after: `${compact.slice(index + normalizedQuery.length, afterEnd)}${afterEnd < compact.length ? "…" : ""}`,
-    };
+  const hits: SearchHit[] = [];
+  let sectionTitle = "";
+  const sections = parseBodySections(entry.body).filter((section) => section.title);
+  let sectionIndex = -1;
+  for (const rawLine of entry.body.split("\n")) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith("■")) {
+      sectionIndex += 1;
+      sectionTitle = sections[sectionIndex]?.title ?? trimmed.replace(/^■\s*(?:\d+[.．]\s*)?/, "");
+      if (trimmed.toLowerCase().includes(normalizedQuery)) {
+        const firstItem = sections[sectionIndex]?.items[0];
+        const preview = firstItem ? (firstItem.kind === "field" ? firstItem.value : firstItem.text.replace(/^[・\-*]+\s*/, "")) : "";
+        hits.push({ place: `振り返り › ${sectionTitle}`, before: "", match: "", after: preview.slice(0, 38) });
+      }
+      continue;
+    }
+    const line = trimmed.replace(/^[・\-*]+\s*/, "");
+    const colon = line.indexOf("：");
+    const isField = colon > 0 && (/^[・\-*]/.test(trimmed) || line.endsWith("："));
+    const label = isField ? line.slice(0, colon).trim() : "";
+    const value = isField ? line.slice(colon + 1).trim() : line;
+    const place = `振り返り${sectionTitle ? ` › ${sectionTitle}` : ""}${label ? ` › ${label}` : ""}`;
+    const valueHit = hitFromLine(place, value, normalizedQuery);
+    if (valueHit) hits.push(valueHit);
+    else if (label.toLowerCase().includes(normalizedQuery)) {
+      hits.push({ place, before: "", match: "", after: value.slice(0, 38) });
+    }
   }
-  return null;
+  for (const line of entry.scratch.split("\n")) {
+    const hit = hitFromLine("日記", line.trim(), normalizedQuery);
+    if (hit) hits.push(hit);
+  }
+  for (const item of entry.scratchItems) {
+    for (const line of item.text.split("\n")) {
+      const hit = hitFromLine(`らくがき（${timeOnly(item.createdAt)}）`, line.trim(), normalizedQuery);
+      if (hit) hits.push(hit);
+    }
+  }
+  for (const tag of entry.tags) {
+    if (tag.toLowerCase().includes(normalizedQuery)) hits.push({ place: "タグ", before: "", match: "", after: "" });
+  }
+  return hits.length ? { first: hits[0], more: hits.length - 1 } : null;
 }
 
 export type BodyItem = { kind: "field"; label: string; value: string } | { kind: "text"; text: string };

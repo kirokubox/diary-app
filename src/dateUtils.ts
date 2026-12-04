@@ -143,6 +143,14 @@ export function formatDateLabel(dateText: string, today = toDateInputValue()): s
   return year === today.slice(0, 4) ? base : `${Number(year)}年${base}`;
 }
 
+export function splitDateLabel(dateText: string, today = toDateInputValue()): { year: string | null; day: string } {
+  const [year, month, day] = dateText.split("-");
+  return {
+    year: year === today.slice(0, 4) ? null : `${Number(year)}年`,
+    day: `${Number(month)}月${Number(day)}日（${weekdayOf(dateText)}）`,
+  };
+}
+
 export function formatMonthLabel(monthText: string): string {
   return `${Number(monthText.slice(0, 4))}年${Number(monthText.slice(5, 7))}月`;
 }

@@ -70,6 +70,19 @@ textarea {
   line-height: 1.7;
 }
 
+textarea.auto-grow {
+  height: auto;
+  resize: none;
+  overflow-y: hidden;
+  scroll-margin-bottom: 120px;
+}
+
+@supports (field-sizing: content) {
+  textarea.auto-grow { field-sizing: content; }
+}
+
+.nowrap { white-space: nowrap; }
+
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
@@ -215,6 +228,16 @@ main {
   white-space: nowrap;
 }
 
+.date-label.with-year { display: grid; align-content: center; line-height: 1.12; }
+.date-label .date-year { color: var(--kb-text-3); font-size: var(--kb-fs-xs); font-weight: 600; }
+.menu-item.narrow-only { display: none; }
+.menu-wrap.compact-only { display: none; }
+@media (max-width: 399px) {
+  .date-switcher .today-btn { display: none; }
+  .menu-item.narrow-only { display: flex; }
+  .menu-wrap.compact-only { display: block; }
+}
+
 .date-jump input {
   position: absolute;
   inset: 0;
@@ -242,6 +265,9 @@ main {
   background: var(--kb-accent-soft);
   color: var(--kb-accent-strong);
 }
+
+.save-badge.saved,
+.save-badge.idle { padding-inline: 8px; }
 
 .save-badge.error {
   background: var(--kb-danger-soft);
@@ -645,9 +671,24 @@ main {
 /* 目標・振り返りの記入欄は、日記欄と同じ高さで始めて、長い文は欄の中でスクロールする */
 .period-goal-input,
 .period-reflection-input {
-  height: 26vh;
-  min-height: 120px;
+  min-height: max(26vh, 120px);
 }
+
+.period-save-bar,
+.settings-save-bar {
+  position: sticky;
+  bottom: calc(var(--kb-tab-h) + env(safe-area-inset-bottom) + 8px);
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kb-space-2);
+  border-top: 1px solid var(--kb-line);
+  padding: var(--kb-space-2) 0;
+  background: var(--kb-surface);
+}
+
+.settings-save-bar { bottom: calc(env(safe-area-inset-bottom) + 8px); }
 
 .hub-body {
   display: grid;
@@ -674,10 +715,12 @@ main {
 
 .period-record-list {
   display: grid;
-  overflow: hidden;
+  overflow: visible;
   border-radius: var(--kb-radius-m);
   background: var(--kb-surface-2);
 }
+
+.monthly-review-hub { overflow: visible; }
 
 .period-record + .period-record {
   border-top: 1px solid var(--kb-surface);
@@ -843,15 +886,15 @@ main {
 }
 
 .view-row {
-  display: grid;
-  grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr);
-  gap: var(--kb-space-3);
-  align-items: baseline;
+  display: block;
 }
 
 .view-key {
-  color: var(--kb-text-3);
-  font-size: var(--kb-fs-xs);
+  display: inline;
+  margin-right: .6em;
+  color: var(--kb-text-2);
+  font-size: var(--kb-fs-s);
+  font-weight: 700;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -1208,11 +1251,14 @@ main {
 .search-date-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--kb-space-2) var(--kb-space-3);
+  gap: var(--kb-space-2) 8px;
 }
+
+.search-date-row label { min-width: 0; }
 
 .search-date-row input {
   min-width: 0;
+  padding-inline: 8px;
 }
 
 .search-date-row .text-toggle {
@@ -1281,6 +1327,18 @@ main {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+
+.entry-hit-place {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--kb-accent-strong);
+  font-size: var(--kb-fs-xs);
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.entry-hit-more { margin-left: .6em; color: var(--kb-text-3); white-space: nowrap; }
 
 .entry-summary mark {
   border-radius: 3px;
@@ -1567,10 +1625,7 @@ main {
     font-size: var(--kb-fs-m);
   }
 
-  .view-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
+  .search-date-row { grid-template-columns: 1fr; }
 }
 
 /* テンプレートのひな形（設定） */
@@ -1632,7 +1687,8 @@ button.welcome-row { align-items: center; cursor: pointer; }
 .journey-stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .journey-stat { display: grid; gap: 2px; padding: 10px; border-radius: var(--kb-radius-s); background: var(--kb-surface-2); min-width: 0; }
 .journey-stat-label { color: var(--kb-text-2); font-size: var(--kb-fs-s); }
-.journey-stat-value { font-size: var(--kb-fs-xl); font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.journey-stat-value { font-size: var(--kb-fs-xl); font-weight: 700; line-height: 1.25; white-space: nowrap; }
+.journey-stat-value, .journey-stat-previous { min-width: 0; }
 .journey-stat-value.small { font-size: var(--kb-fs-m); }
 .journey-stat-previous { color: var(--kb-text-2); font-size: 11px; }
 .journey-chart { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; align-items: end; height: 140px; margin-top: 10px; }

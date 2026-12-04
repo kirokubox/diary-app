@@ -22,6 +22,7 @@ export function JourneyView({ entries, today, onOpenSettings, onOpenMonth, child
     { label: "文字数", value: `${now.characters.toLocaleString()}字`, previous: `${before.characters.toLocaleString()}字` },
     { label: "写真", value: `${now.photos}枚`, previous: `${before.photos}枚` },
   ];
+  const monthLine = (month: Parameters<typeof journeyMonthLine>[0]) => journeyMonthLine(month).split("・").map((part, index) => <span className="nowrap" key={index}>{index > 0 && "・"}{part}</span>);
   const oldest = journey.oldest ? `${Number(journey.oldest.slice(0, 4))}年${Number(journey.oldest.slice(5, 7))}月${Number(journey.oldest.slice(8, 10))}日` : "—";
   return <div className="screen"><div className="app-bar"><h1 className="app-bar-title">あゆみ</h1><span className="spacer" /><button className="icon-btn" type="button" aria-label="設定" onClick={onOpenSettings}><Icon name="settings" size={20} /></button></div>
     <div className="screen-body">
@@ -30,7 +31,7 @@ export function JourneyView({ entries, today, onOpenSettings, onOpenMonth, child
       <section className="card journey-card">
         <h2>{monthName(now.month)}</h2>
         <div className="journey-stats">
-          {tiles.map((tile) => <div key={tile.label} className="journey-stat"><span className="journey-stat-label">{tile.label}</span><strong className="journey-stat-value">{tile.value}</strong><span className="journey-stat-previous">去年 {tile.previous}</span></div>)}
+          {tiles.map((tile) => <div key={tile.label} className="journey-stat"><span className="journey-stat-label">{tile.label}</span><strong className="journey-stat-value nowrap">{tile.value}</strong><span className="journey-stat-previous">去年 <span className="nowrap">{tile.previous}</span></span></div>)}
         </div>
         <button className="text-toggle" type="button" onClick={() => onOpenMonth(before.month)}>去年の{monthName(before.month)}の日記を見る</button>
       </section>
@@ -62,18 +63,18 @@ export function JourneyView({ entries, today, onOpenSettings, onOpenMonth, child
           const current = journey.currentMonths[index];
           const previousMonth = journey.previousMonths[index];
           return <div className="journey-pick" role="status">
-            <p><span className="journey-pick-name">{monthName(current.month)}</span><span>{journeyMonthLine(current)}</span></p>
-            <p className="previous"><span className="journey-pick-name">去年の{monthName(current.month)}</span><span>{journeyMonthLine(previousMonth)}</span></p>
+            <p><span className="journey-pick-name">{monthName(current.month)}</span><span>{monthLine(current)}</span></p>
+            <p className="previous"><span className="journey-pick-name">去年の{monthName(current.month)}</span><span>{monthLine(previousMonth)}</span></p>
           </div>;
         })()}
-        <div className="journey-legend"><span><i className="journey-dot" />この1年</span><span><i className="journey-dot previous" />その前の年</span><span className="journey-legend-max">いちばん多い月 {maximum.toLocaleString()}字</span></div>
+        <div className="journey-legend"><span><i className="journey-dot" />この1年</span><span><i className="journey-dot previous" />その前の年</span><span className="journey-legend-max">いちばん多い月 <span className="nowrap">{maximum.toLocaleString()}字</span></span></div>
       </section>
       <section className="card journey-card">
         <h2>これまで</h2>
         <div className="journey-stats two">
-          <div className="journey-stat"><span className="journey-stat-label">書いた日</span><strong className="journey-stat-value">{journey.totalDays.toLocaleString()}日</strong></div>
-          <div className="journey-stat"><span className="journey-stat-label">文字数</span><strong className="journey-stat-value">{journey.totalCharacters.toLocaleString()}字</strong></div>
-          <div className="journey-stat"><span className="journey-stat-label">いま続いている</span><strong className="journey-stat-value">{journey.streak}日</strong></div>
+          <div className="journey-stat"><span className="journey-stat-label">書いた日</span><strong className="journey-stat-value nowrap">{journey.totalDays.toLocaleString()}日</strong></div>
+          <div className="journey-stat"><span className="journey-stat-label">文字数</span><strong className="journey-stat-value nowrap">{journey.totalCharacters.toLocaleString()}字</strong></div>
+          <div className="journey-stat"><span className="journey-stat-label">いま続いている</span><strong className="journey-stat-value nowrap">{journey.streak}日</strong></div>
           <div className="journey-stat"><span className="journey-stat-label">いちばん古い日記</span><strong className="journey-stat-value small">{oldest}</strong></div>
         </div>
       </section>

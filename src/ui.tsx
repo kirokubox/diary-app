@@ -1,6 +1,6 @@
-import { useState } from "react";
-import type { ReactNode } from "react";
-import { addDays, formatDateLabel, toDateInputValue } from "./dateUtils";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { addDays, splitDateLabel, toDateInputValue } from "./dateUtils";
 import { Icon } from "./Icon";
 import type { IconName } from "./Icon";
 
@@ -26,11 +26,15 @@ export function IconButton({
 // 「今日」は今日以外の日を開いているときだけ出す（過去の日記を読んだあと・前日の振り返りを追記したあとに戻る用）
 export function DateSwitcher({ date, onMove }: { date: string; onMove: (date: string) => void | Promise<void> }) {
   const today = toDateInputValue();
+  const label = splitDateLabel(date, today);
   return (
     <div className="date-switcher">
       <IconButton icon="chevron-left" label="前の日" onClick={() => void onMove(addDays(date, -1))} />
       <label className="date-jump">
-        <span className="date-label">{formatDateLabel(date)}</span>
+        <span className={`date-label${label.year ? " with-year" : ""}`}>
+          {label.year && <span className="date-year">{label.year}</span>}
+          <span>{label.day}</span>
+        </span>
         <input
           aria-label="日付を選ぶ"
           type="date"
@@ -57,18 +61,45 @@ export function DateSwitcher({ date, onMove }: { date: string; onMove: (date: st
   );
 }
 
+export function AutoGrowTextarea(props: ComponentProps<"textarea">) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    if (typeof CSS !== "undefined" && CSS.supports("field-sizing", "content")) return;
+    const resize = () => {
+      const element = ref.current;
+      if (!element) return;
+      element.style.height = "auto";
+      element.style.height = `${element.scrollHeight}px`;
+    };
+    resize();
+    const details = ref.current?.closest("details");
+    details?.addEventListener("toggle", resize);
+    window.addEventListener("resize", resize);
+    return () => {
+      details?.removeEventListener("toggle", resize);
+      window.removeEventListener("resize", resize);
+    };
+  }, [props.value]);
+  return <textarea {...props} className={`auto-grow ${props.className ?? ""}`} ref={ref} />;
+}
+
+export function confirmUnsavedChanges(): boolean {
+  return !document.querySelector('[data-unsaved="true"]') || window.confirm("保存していない入力があります。このまま閉じますか？");
+}
+
 export type MenuItem = {
   label: string;
   icon: IconName;
   danger?: boolean;
+  narrowOnly?: boolean;
   onSelect: () => void;
 };
 
 // 右上の「…」メニュー。まれにしか使わない操作（書き出し・削除など）を入れる
-export function OverflowMenu({ items }: { items: MenuItem[] }) {
+export function OverflowMenu({ items, compactOnly = false }: { items: MenuItem[]; compactOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="menu-wrap">
+    <div className={compactOnly ? "menu-wrap compact-only" : "menu-wrap"}>
       <IconButton icon="more" label="その他の操作" onClick={() => setOpen((value) => !value)} />
       {open && (
         <>
@@ -76,7 +107,7 @@ export function OverflowMenu({ items }: { items: MenuItem[] }) {
           <div className="menu" role="menu">
             {items.map((item) => (
               <button
-                className={item.danger ? "menu-item danger" : "menu-item"}
+                className={`menu-item${item.danger ? " danger" : ""}${item.narrowOnly ? " narrow-only" : ""}`}
                 key={item.label}
                 role="menuitem"
                 type="button"

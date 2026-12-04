@@ -1,19 +1,19 @@
 import { formatDateLabel } from "./dateUtils";
 import { Icon } from "./Icon";
 import { buildEntrySummary } from "./summary";
-import type { SearchSnippet } from "./summary";
+import type { SearchHit } from "./summary";
 import type { DiaryEntry } from "./types";
 
 export function CompactEntryCard({
   entry,
-  snippet,
+  hits,
   onOpen,
 }: {
   entry: DiaryEntry;
-  snippet?: SearchSnippet | null;
+  hits?: { first: SearchHit; more: number } | null;
   onOpen: (date: string) => void | Promise<void>;
 }) {
-  const summary = snippet ? "" : buildEntrySummary(entry);
+  const summary = hits ? "" : buildEntrySummary(entry);
   return (
     <button className="entry-row" onClick={() => onOpen(entry.date)} type="button">
       <span className="entry-main">
@@ -27,12 +27,15 @@ export function CompactEntryCard({
             </span>
           )}
         </span>
-        {snippet ? (
-          <span className="entry-summary">
-            {snippet.before}
-            <mark>{snippet.match}</mark>
-            {snippet.after}
-          </span>
+        {hits ? (
+          <>
+            <span className="entry-hit-place">{hits.first.place}{hits.more > 0 && <span className="entry-hit-more">ほか{hits.more}か所</span>}</span>
+            {(hits.first.before || hits.first.match || hits.first.after) && <span className="entry-summary">
+              {hits.first.before}
+              {hits.first.match && <mark>{hits.first.match}</mark>}
+              {hits.first.after}
+            </span>}
+          </>
         ) : (
           summary && <span className="entry-summary">{summary}</span>
         )}

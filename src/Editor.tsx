@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { monthOf, timeOnly, weekStartOf } from "./dateUtils";
+import { monthOf, timeOnly, toDateInputValue, weekStartOf } from "./dateUtils";
 import { makeScratchItem } from "./diaryHelpers";
 import { Icon } from "./Icon";
 import { InlineMemories } from "./InlineMemories";
@@ -9,7 +9,7 @@ import { PhotoSection } from "./PhotoSection";
 import { BoundaryReviewEntries, PeriodGoalSummary } from "./PeriodReviewUI";
 import { countBodyFields } from "./summary";
 import type { DiaryEntry, DiaryPhoto, MonthlyReview, SaveState, WeeklyReview } from "./types";
-import { AppBar, DateSwitcher, OverflowMenu } from "./ui";
+import { AppBar, AutoGrowTextarea, DateSwitcher, OverflowMenu } from "./ui";
 
 export function Editor({
   entry,
@@ -96,10 +96,11 @@ export function Editor({
         <DateSwitcher date={entry.date} onMove={onMoveDate} />
         <span className="spacer" />
         <span className={`save-badge ${saveState}`} aria-live="polite">
-          {saveState === "saving" ? "保存中" : saveState === "dirty" ? "編集中" : saveState === "error" ? "保存失敗" : "保存済み"}
+          {saveState === "saving" ? "保存中" : saveState === "dirty" ? "編集中" : saveState === "error" ? "保存失敗" : <span role="img" aria-label="保存済み">✓</span>}
         </span>
         <OverflowMenu
           items={[
+            ...(entry.date !== toDateInputValue() ? [{ label: "今日へ移る", icon: "calendar" as const, narrowOnly: true, onSelect: () => void onMoveDate(toDateInputValue()) }] : []),
             { label: "この日をテキストで書き出す", icon: "text", onSelect: onExportMarkdown },
             { label: "報連相だけ書き出す", icon: "text", onSelect: onExportHorenso },
             { label: "設定", icon: "settings", onSelect: onOpenSettings },
@@ -141,10 +142,10 @@ export function Editor({
               <Icon name="chevron-right" size={18} />
             </span>
             <span className="fold-title">振り返り</span>
-            <span className="fold-status">{bodyStatus}</span>
+            <span className="fold-status nowrap">{bodyStatus}</span>
           </button>
           {bodyExpanded && (
-            <textarea
+            <AutoGrowTextarea
               aria-label="振り返り"
               value={entry.body}
               onChange={(event) => onChange({ ...entry, body: event.target.value })}
@@ -164,10 +165,10 @@ export function Editor({
               <Icon name="chevron-right" size={18} />
             </span>
             <span className="fold-title">日記</span>
-            <span className="fold-status">{scratchLength > 0 ? `${scratchLength}文字` : "未記入"}</span>
+            <span className="fold-status nowrap">{scratchLength > 0 ? `${scratchLength}文字` : "未記入"}</span>
           </button>
           {freeScratchExpanded && (
-            <textarea
+            <AutoGrowTextarea
               aria-label="日記"
               value={entry.scratch}
               onChange={(event) => onChange({ ...entry, scratch: event.target.value })}

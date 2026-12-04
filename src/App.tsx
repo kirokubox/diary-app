@@ -1260,9 +1260,9 @@ export default function App() {
                       onChange={(event) => setWeeklyGoalTemplateDraft(event.target.value)}
                     />
                     <p className="help">来週の目標が空のときだけ入力欄へ出します。保存済みの目標は変更しません。</p>
+                    <div className="action-row"><button className="btn" onClick={resetWeeklyGoalTemplate} type="button">最初の状態に戻す</button></div>
                     <div className="action-row settings-save-bar">
                       <button className="btn primary" onClick={saveWeeklyGoalTemplate} type="button">保存</button>
-                      <button className="btn" onClick={resetWeeklyGoalTemplate} type="button">最初の状態に戻す</button>
                     </div>
                   </div>
                 </details>

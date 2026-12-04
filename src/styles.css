@@ -674,21 +674,29 @@ main {
   min-height: max(26vh, 120px);
 }
 
+/* v3.3.1：保存の帯は下端（下のタブの真上／設定では画面の下端）にぴったり付け、横幅いっぱいの保存ボタン1本。帯の下に中身がのぞかない */
 .period-save-bar,
 .settings-save-bar {
   position: sticky;
-  bottom: calc(var(--kb-tab-h) + env(safe-area-inset-bottom) + 8px);
+  bottom: calc(var(--kb-tab-h) + env(safe-area-inset-bottom));
   z-index: 6;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--kb-space-2);
   border-top: 1px solid var(--kb-line);
-  padding: var(--kb-space-2) 0;
+  padding: var(--kb-space-3) 0;
   background: var(--kb-surface);
 }
 
-.settings-save-bar { bottom: calc(env(safe-area-inset-bottom) + 8px); }
+.settings-save-bar {
+  bottom: 0;
+  padding-bottom: calc(var(--kb-space-3) + env(safe-area-inset-bottom));
+}
+
+.period-save-bar .btn.primary,
+.settings-save-bar .btn.primary {
+  flex: 1;
+  min-height: 48px;
+  border-radius: var(--kb-radius-m);
+}
 
 .hub-body {
   display: grid;

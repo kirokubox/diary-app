@@ -284,9 +284,9 @@ function ReviewAccordion({
             <AutoGrowTextarea className="period-reflection-input" data-unsaved={reflectionDraft !== reflection} value={reflectionDraft} onChange={(event) => setReflectionDraft(event.target.value)} />
           </label>
           <p className="help">書いた文は、まとめ直さずそのまま保存します。</p>
+          <div className="action-row"><button className="btn" type="button" onClick={cancelEditing}>キャンセル</button></div>
           <div className="action-row period-save-bar">
             <button className="btn primary" type="button" onClick={() => void save()}>保存</button>
-            <button className="btn" type="button" onClick={cancelEditing}>キャンセル</button>
           </div>
         </div>
       )}

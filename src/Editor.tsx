@@ -100,9 +100,9 @@ export function Editor({
         </span>
         <OverflowMenu
           items={[
-            ...(entry.date !== toDateInputValue() ? [{ label: "今日へ移る", icon: "calendar" as const, narrowOnly: true, onSelect: () => void onMoveDate(toDateInputValue()) }] : []),
+            ...(entry.date !== toDateInputValue() ? [{ label: "今日", icon: "calendar" as const, narrowOnly: true, onSelect: () => void onMoveDate(toDateInputValue()) }] : []),
             { label: "この日をテキストで書き出す", icon: "text", onSelect: onExportMarkdown },
-            { label: "報連相だけ書き出す", icon: "text", onSelect: onExportHorenso },
+            { label: "報連相を書き出し", icon: "text", onSelect: onExportHorenso },
             { label: "設定", icon: "settings", onSelect: onOpenSettings },
             { label: "この日の日記を削除", icon: "trash", danger: true, onSelect: onDelete },
           ]}
@@ -113,7 +113,7 @@ export function Editor({
         {saveError && (
           <div className="save-error" role="alert">
             <p>{saveError}</p>
-            <button className="btn" type="button" onClick={onRetrySave}>もう一度保存</button>
+            <button className="btn" type="button" onClick={onRetrySave}>再試行</button>
           </div>
         )}
         {welcome}
@@ -172,7 +172,7 @@ export function Editor({
               aria-label="日記"
               value={entry.scratch}
               onChange={(event) => onChange({ ...entry, scratch: event.target.value })}
-              placeholder="日記を書く"
+              placeholder="日記"
             />
           )}
         </section>
@@ -185,7 +185,7 @@ export function Editor({
               rows={1}
               value={scratchDraft}
               onChange={(event) => setScratchDraft(event.target.value)}
-              placeholder="今のメモを書く"
+              placeholder="メモ"
             />
             <button
               className="send-btn"

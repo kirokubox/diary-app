@@ -48,7 +48,7 @@ export function EntryReadOnlyContent({ entry }: { entry: DiaryEntry }) {
             ))}
             {emptyCount > 0 && (
               <button className="text-toggle" type="button" onClick={() => setShowEmpty((value) => !value)}>
-                {showEmpty ? "未記入の問いを隠す" : `未記入の問い ${emptyCount}件を表示`}
+                {showEmpty ? "未記入を隠す" : `未記入 ${emptyCount}件`}
                 <span className={showEmpty ? "fold-caret down open" : "fold-caret down"}>
                   <Icon name="chevron-down" size={16} />
                 </span>

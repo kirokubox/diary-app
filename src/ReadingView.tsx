@@ -30,7 +30,7 @@ export function ReadingView({
   return (
     <div className="screen reading-screen">
       <AppBar>
-        <IconButton icon="arrow-left" label="一覧へ戻る" onClick={onBack} />
+        <IconButton icon="arrow-left" label="戻る" onClick={onBack} />
         <DateSwitcher date={entry.date} onMove={onMoveDate} />
         <span className="spacer" />
         {exists && (
@@ -56,7 +56,7 @@ export function ReadingView({
           <div className="empty-state">
             <p>この日の記録はありません。</p>
             <button className="btn primary" type="button" onClick={onStartEditing}>
-              この日を書く
+              書く
             </button>
           </div>
         ) : (

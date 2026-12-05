@@ -83,8 +83,37 @@ export function AutoGrowTextarea(props: ComponentProps<"textarea">) {
   return <textarea {...props} className={`auto-grow ${props.className ?? ""}`} ref={ref} />;
 }
 
-export function confirmUnsavedChanges(): boolean {
-  return !document.querySelector('[data-unsaved="true"]') || window.confirm("保存していない入力があります。このまま閉じますか？");
+export function confirmUnsavedChanges(): Promise<boolean> {
+  if (!document.querySelector('[data-unsaved="true"]')) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "discard-overlay";
+    const dialog = document.createElement("div");
+    dialog.className = "discard-dialog";
+    dialog.setAttribute("role", "alertdialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-label", "入力を破棄");
+    const message = document.createElement("p");
+    message.textContent = "入力した内容を破棄しますか？";
+    const actions = document.createElement("div");
+    actions.className = "action-row";
+    const finish = (discard: boolean) => { overlay.remove(); resolve(discard); };
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "btn";
+    cancel.textContent = "キャンセル";
+    cancel.onclick = () => finish(false);
+    const discard = document.createElement("button");
+    discard.type = "button";
+    discard.className = "btn danger";
+    discard.textContent = "破棄";
+    discard.onclick = () => finish(true);
+    actions.append(cancel, discard);
+    dialog.append(message, actions);
+    overlay.append(dialog);
+    document.body.append(overlay);
+    cancel.focus();
+  });
 }
 
 export type MenuItem = {

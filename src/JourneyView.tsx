@@ -74,7 +74,7 @@ export function JourneyView({ entries, today, onOpenSettings, onOpenMonth, child
         <div className="journey-stats two">
           <div className="journey-stat"><span className="journey-stat-label">書いた日</span><strong className="journey-stat-value nowrap">{journey.totalDays.toLocaleString()}日</strong></div>
           <div className="journey-stat"><span className="journey-stat-label">文字数</span><strong className="journey-stat-value nowrap">{journey.totalCharacters.toLocaleString()}字</strong></div>
-          <div className="journey-stat"><span className="journey-stat-label">いま続いている</span><strong className="journey-stat-value nowrap">{journey.streak}日</strong></div>
+          <div className="journey-stat"><span className="journey-stat-label">連続日数</span><strong className="journey-stat-value nowrap">{journey.streak}日</strong></div>
           <div className="journey-stat"><span className="journey-stat-label">いちばん古い日記</span><strong className="journey-stat-value small">{oldest}</strong></div>
         </div>
       </section>

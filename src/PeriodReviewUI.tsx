@@ -15,6 +15,10 @@ import { formatWeekRange, weeklyGoalSummary } from "./periodReviews";
 import { AutoGrowTextarea, confirmUnsavedChanges, IconButton } from "./ui";
 import type { MonthlyReview, WeeklyReview } from "./types";
 
+export function DiscardPrompt({ onDiscard, onCancel }: { onDiscard: () => void; onCancel: () => void }) {
+  return <div className="discard-overlay"><div className="discard-dialog" role="alertdialog" aria-modal="true" aria-label="入力を破棄"><p>入力した内容を破棄しますか？</p><div className="action-row"><button className="btn" type="button" onClick={onCancel}>キャンセル</button><button className="btn danger" type="button" onClick={onDiscard}>破棄</button></div></div></div>;
+}
+
 type SaveWeekly = (weekStart: string, goalTheme: string, reflection: string) => void | Promise<void>;
 type SaveMonthly = (month: string, goalTheme: string, reflection: string) => void | Promise<void>;
 
@@ -72,6 +76,7 @@ function BoundaryPanel({
   const [reflectionDraft, setReflectionDraft] = useState(reflection);
   const [goalDraft, setGoalDraft] = useState(goalTheme.trim() ? goalTheme : goalTemplate ?? "");
   const [saving, setSaving] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const dirty = reflectionDraft !== reflection || goalDraft !== (goalTheme.trim() ? goalTheme : goalTemplate ?? "");
 
   useEffect(() => {
@@ -92,7 +97,7 @@ function BoundaryPanel({
 
   function toggleOpen() {
     if (!open) { setOpen(true); return; }
-    if (dirty && !window.confirm("保存していない入力があります。このまま閉じますか？")) return;
+    if (dirty) { setConfirmDiscard(true); return; }
     setReflectionDraft(reflection);
     setGoalDraft(goalTheme.trim() ? goalTheme : goalTemplate ?? "");
     setOpen(false);
@@ -132,6 +137,7 @@ function BoundaryPanel({
           </button></div>
         </div>
       )}
+      {confirmDiscard && <DiscardPrompt onCancel={() => setConfirmDiscard(false)} onDiscard={() => { setConfirmDiscard(false); setReflectionDraft(reflection); setGoalDraft(goalTheme.trim() ? goalTheme : goalTemplate ?? ""); setOpen(false); }} />}
     </div>
   );
 }
@@ -167,7 +173,7 @@ export function BoundaryReviewEntries({
       {isSunday(date) && (
         <BoundaryPanel
           key={`${date}-week`}
-          title="今週の振り返りと来週の目標を書く"
+          title="週の振り返りと目標"
           reflectionLabel="今週の振り返り"
           goalLabel="来週の目標・テーマ"
           reflection={currentWeek?.reflection ?? ""}
@@ -182,7 +188,7 @@ export function BoundaryReviewEntries({
       {isLastDayOfMonth(date) && (
         <BoundaryPanel
           key={`${date}-month-end`}
-          title="今月の振り返りと来月の目標を書く"
+          title="月の振り返りと目標"
           reflectionLabel="今月の振り返り"
           goalLabel="来月の目標・テーマ"
           reflection={currentMonthReview?.reflection ?? ""}
@@ -196,7 +202,7 @@ export function BoundaryReviewEntries({
       {isFirstDayOfMonth(date) && (
         <BoundaryPanel
           key={`${date}-month-start`}
-          title="先月の振り返りと今月の目標を書く"
+          title="月の振り返りと目標"
           reflectionLabel="先月の振り返り"
           goalLabel="今月の目標・テーマ"
           reflection={previousMonthReview?.reflection ?? ""}
@@ -230,6 +236,7 @@ function ReviewAccordion({
   const [editing, setEditing] = useState(false);
   const [goalDraft, setGoalDraft] = useState(goalTheme.trim() ? goalTheme : goalTemplate ?? "");
   const [reflectionDraft, setReflectionDraft] = useState(reflection);
+  const [pendingClose, setPendingClose] = useState<"cancel" | "collapse" | null>(null);
   const dirty = goalDraft !== (goalTheme.trim() ? goalTheme : goalTemplate ?? "") || reflectionDraft !== reflection;
 
   useEffect(() => {
@@ -246,7 +253,7 @@ function ReviewAccordion({
   }
 
   function cancelEditing() {
-    if (dirty && !window.confirm("保存していない入力があります。このまま閉じますか？")) return;
+    if (dirty) { setPendingClose("cancel"); return; }
     setGoalDraft(goalTheme.trim() ? goalTheme : goalTemplate ?? "");
     setReflectionDraft(reflection);
     setEditing(false);
@@ -254,7 +261,7 @@ function ReviewAccordion({
 
   return (
     <article className="period-record">
-      <button className="period-record-heading" type="button" aria-expanded={open} onClick={() => { if (open && editing) { if (dirty && !window.confirm("保存していない入力があります。このまま閉じますか？")) return; setGoalDraft(goalTheme.trim() ? goalTheme : goalTemplate ?? ""); setReflectionDraft(reflection); setEditing(false); } setOpen(!open); }}>
+      <button className="period-record-heading" type="button" aria-expanded={open} onClick={() => { if (open && editing) { if (dirty) { setPendingClose("collapse"); return; } setGoalDraft(goalTheme.trim() ? goalTheme : goalTemplate ?? ""); setReflectionDraft(reflection); setEditing(false); } setOpen(!open); }}>
         <span className={open ? "fold-caret open" : "fold-caret"}>
           <Icon name="chevron-right" size={18} />
         </span>
@@ -290,6 +297,7 @@ function ReviewAccordion({
           </div>
         </div>
       )}
+      {pendingClose && <DiscardPrompt onCancel={() => setPendingClose(null)} onDiscard={() => { const collapse = pendingClose === "collapse"; setPendingClose(null); setGoalDraft(goalTheme.trim() ? goalTheme : goalTemplate ?? ""); setReflectionDraft(reflection); setEditing(false); if (collapse) setOpen(false); }} />}
     </article>
   );
 }
@@ -316,10 +324,11 @@ export function MonthlyReviewHub({
   const monthLabel = formatMonthLabel(selectedMonth);
   // 一覧では日記を先に見せたいので、目標と振り返りは閉じた状態から始める
   const [open, setOpen] = useState(false);
+  const afterDiscard = (action: () => void) => { void confirmUnsavedChanges().then((confirmed) => { if (confirmed) action(); }); };
 
   return (
     <section className="fold monthly-review-hub">
-      <button className="fold-head" type="button" aria-expanded={open} onClick={() => { if (!open || confirmUnsavedChanges()) setOpen(!open); }}>
+      <button className="fold-head" type="button" aria-expanded={open} onClick={() => { if (!open) setOpen(true); else afterDiscard(() => setOpen(false)); }}>
         <span className={open ? "fold-caret open" : "fold-caret"}>
           <Icon name="chevron-right" size={18} />
         </span>
@@ -329,7 +338,7 @@ export function MonthlyReviewHub({
       {open && (
         <div className="hub-body">
           <div className="month-switcher">
-            <IconButton icon="chevron-left" label="前の月" onClick={() => { if (confirmUnsavedChanges()) onMonthChange(addMonths(selectedMonth, -1)); }} />
+            <IconButton icon="chevron-left" label="前の月" onClick={() => afterDiscard(() => onMonthChange(addMonths(selectedMonth, -1)))} />
             <label className="date-jump">
               <span className="date-label">{monthLabel}</span>
               <input
@@ -337,11 +346,12 @@ export function MonthlyReviewHub({
                 type="month"
                 value={selectedMonth}
                 onChange={(event) => {
-                  if (event.target.value && confirmUnsavedChanges()) onMonthChange(event.target.value);
+                  const month = event.target.value;
+                  if (month) afterDiscard(() => onMonthChange(month));
                 }}
               />
             </label>
-            <IconButton icon="chevron-right" label="次の月" onClick={() => { if (confirmUnsavedChanges()) onMonthChange(addMonths(selectedMonth, 1)); }} />
+            <IconButton icon="chevron-right" label="次の月" onClick={() => afterDiscard(() => onMonthChange(addMonths(selectedMonth, 1)))} />
           </div>
           <div className="period-record-list">
             <ReviewAccordion

@@ -10,6 +10,7 @@ import { BoundaryReviewEntries, PeriodGoalSummary } from "./PeriodReviewUI";
 import { countBodyFields } from "./summary";
 import type { DiaryEntry, DiaryPhoto, MonthlyReview, SaveState, WeeklyReview } from "./types";
 import { AppBar, AutoGrowTextarea, DateSwitcher, OverflowMenu } from "./ui";
+import { TEXT_MAX } from "./textLimits";
 
 export function Editor({
   entry,
@@ -181,6 +182,7 @@ export function Editor({
           <h2 className="section-title">らくがき帳</h2>
           <div className="scratch-composer">
             <textarea
+              maxLength={TEXT_MAX.memo}
               aria-label="らくがきメモ"
               rows={1}
               value={scratchDraft}

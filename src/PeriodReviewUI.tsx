@@ -16,7 +16,7 @@ import { AutoGrowTextarea, confirmUnsavedChanges, IconButton } from "./ui";
 import type { MonthlyReview, WeeklyReview } from "./types";
 
 export function DiscardPrompt({ onDiscard, onCancel }: { onDiscard: () => void; onCancel: () => void }) {
-  return <div className="discard-overlay"><div className="discard-dialog" role="alertdialog" aria-modal="true" aria-label="入力を破棄"><p>入力した内容を破棄しますか？</p><div className="action-row"><button className="btn" type="button" onClick={onCancel}>キャンセル</button><button className="btn danger" type="button" onClick={onDiscard}>破棄</button></div></div></div>;
+  return <div className="discard-overlay"><div className="discard-dialog" role="alertdialog" aria-modal="true" aria-label="入力を破棄"><p>入力した内容を破棄しますか？</p><div className="action-row"><button className="btn" type="button" data-dismiss onClick={onCancel}>キャンセル</button><button className="btn danger" type="button" onClick={onDiscard}>破棄</button></div></div></div>;
 }
 
 type SaveWeekly = (weekStart: string, goalTheme: string, reflection: string) => void | Promise<void>;

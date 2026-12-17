@@ -100,6 +100,7 @@ export function confirmUnsavedChanges(): Promise<boolean> {
     const finish = (discard: boolean) => { overlay.remove(); resolve(discard); };
     const cancel = document.createElement("button");
     cancel.type = "button";
+    cancel.dataset.dismiss = "";
     cancel.className = "btn";
     cancel.textContent = "キャンセル";
     cancel.onclick = () => finish(false);

@@ -1737,3 +1737,6 @@ button.journey-col:focus-visible { outline: 2px solid var(--kb-accent); outline-
 .journey-pick .previous { color: var(--kb-text-2); }
 .journey-pick-name { flex: none; min-width: 5.5em; font-weight: 700; }
 .journey-pick .previous .journey-pick-name { font-weight: 400; }
+
+/* 端末内の記録を閲覧・入力中に、引っ張り操作で再読み込みしない */
+html { overscroll-behavior-y: none; }

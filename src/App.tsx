@@ -1,3 +1,4 @@
+import { useNavigation, restoredTab, useListState } from "./navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CompactEntryCard } from "./CompactEntryCard";
 import { APP_VERSION, DEFAULT_SETTINGS, DEFAULT_TEMPLATE, DEFAULT_WEEKLY_GOAL_TEMPLATE, PHOTO_MAX_COUNT, TEMPLATE_PRESETS } from "./constants";
@@ -25,7 +26,7 @@ import type { ZipInputFile } from "./zip";
 import { AppBar, AutoGrowTextarea, confirmUnsavedChanges } from "./ui";
 
 export default function App() {
-  const [tab, setTab] = useState<TabKey>("today");
+  const [tab, setTab] = useState<TabKey>(() => restoredTab(["today", "list", "journey"] as const, "today"));
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
   // 「はじめに」は、日記が1件もない状態で開いたときだけ出す。書いている途中で消えないよう、起動時に1回だけ決める
@@ -33,7 +34,7 @@ export default function App() {
   const [weeklyReviews, setWeeklyReviews] = useState<WeeklyReview[]>([]);
   const [monthlyReviews, setMonthlyReviews] = useState<MonthlyReview[]>([]);
   const [selectedReviewMonth, setSelectedReviewMonth] = useState(monthOf(toDateInputValue()));
-  const [activeDate, setActiveDate] = useState(toDateInputValue());
+  const [activeDate, setActiveDate] = useListState("diary.day", toDateInputValue, toDateInputValue());
   const [entry, setEntry] = useState<DiaryEntry | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [saveError, setSaveError] = useState("");
@@ -93,7 +94,7 @@ export default function App() {
   useEffect(() => {
     async function init() {
       const loadedSettings = await getSettings();
-      const initialDate = toDateInputValue();
+      const initialDate = activeDate;
       const loadedEntry = await getEntry(initialDate);
       const [loadedEntries, loadedWeeklyReviews, loadedMonthlyReviews] = await Promise.all([
         getAllEntries(),
@@ -1022,6 +1023,9 @@ export default function App() {
   if (memoryCards.yearAgoEntry) memoryItems.push({ label: "1年前", entry: memoryCards.yearAgoEntry });
   if (memoryCards.seasonEntry) memoryItems.push({ label: `この季節（${memoryCards.season}）`, entry: memoryCards.seasonEntry });
 
+  const reselect = useNavigation(settingsOpen ? "settings" : tab === "today" && entryViewMode === "read" ? "reading" : tab,
+    tab === "today" ? null : () => afterDiscard(() => { setEntryViewMode("edit"); setTab("today"); }),
+    tab === "today" && entryViewMode === "read" ? "list" : tab);
   const tabs: Array<{ key: TabKey; label: string; icon: IconName }> = [
     { key: "today", label: "日記", icon: "pencil" },
     { key: "list", label: "一覧", icon: "list" },
@@ -1559,6 +1563,11 @@ export default function App() {
             key={item.key}
             type="button"
             onClick={() => {
+              if (item.key === activeTab) {
+                if (tab === "today" && entryViewMode === "edit") window.scrollTo({ top: 0, behavior: "smooth" });
+                else reselect();
+                return;
+              }
               afterDiscard(() => {
                 if (item.key === "today") setEntryViewMode("edit");
                 setTab(item.key);

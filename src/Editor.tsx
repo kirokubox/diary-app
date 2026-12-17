@@ -9,7 +9,7 @@ import { PhotoSection } from "./PhotoSection";
 import { BoundaryReviewEntries, PeriodGoalSummary } from "./PeriodReviewUI";
 import { countBodyFields } from "./summary";
 import type { DiaryEntry, DiaryPhoto, MonthlyReview, SaveState, WeeklyReview } from "./types";
-import { AppBar, AutoGrowTextarea, DateSwitcher, OverflowMenu } from "./ui";
+import { AppBar, AutoGrowTextarea, DateSwitcher, OverflowMenu, confirmUnsavedChanges } from "./ui";
 import { TEXT_MAX } from "./textLimits";
 
 export function Editor({
@@ -97,7 +97,7 @@ export function Editor({
         <DateSwitcher date={entry.date} onMove={onMoveDate} />
         <span className="spacer" />
         <span className={`save-badge ${saveState}`} aria-live="polite">
-          {saveState === "saving" ? "保存中" : saveState === "dirty" ? "編集中" : saveState === "error" ? "保存失敗" : <span role="img" aria-label="保存済み">✓</span>}
+          {saveState === "error" ? "保存失敗" : saveState === "saving" ? "保存中" : saveState === "dirty" ? "編集中" : scratchDraft.trim() ? "メモ未追加" : <span role="img" aria-label="保存済み">✓</span>}
         </span>
         <OverflowMenu
           items={[
@@ -181,10 +181,14 @@ export function Editor({
         <section className="scratch-area">
           <h2 className="section-title">らくがき帳</h2>
           <div className="scratch-composer">
+            {scratchDraft.trim() && <button hidden type="button" data-page-back onClick={async () => {
+              if (await confirmUnsavedChanges()) setScratchDraft("");
+            }} />}
             <textarea
               maxLength={TEXT_MAX.memo}
               aria-label="らくがきメモ"
               rows={1}
+              data-unsaved={!!scratchDraft.trim()}
               value={scratchDraft}
               onChange={(event) => setScratchDraft(event.target.value)}
               placeholder="メモ"

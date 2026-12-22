@@ -78,6 +78,8 @@ export interface AppSettings {
   dayBoundaryTime: string;
   variableExpenseBudget: number;
   variableExpenseStartDay: number;
+  /** あゆみの月の画面に「書いた量」のカレンダーを出すか（v3.5.0） */
+  showAmountCalendar: boolean;
 }
 
 export interface DiaryExport {

@@ -1,8 +1,8 @@
 import { useNavigation, restoredTab, useListState } from "./navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CompactEntryCard } from "./CompactEntryCard";
 import { APP_VERSION, DEFAULT_SETTINGS, DEFAULT_TEMPLATE, DEFAULT_WEEKLY_GOAL_TEMPLATE, PHOTO_MAX_COUNT, TEMPLATE_PRESETS } from "./constants";
-import { addDays, addMonths, formatMonthLabel, monthOf, monthsAgoExact, nowIsoLocal, pickDailyStable, seasonOf, timeOnly, toDateInputValue, weekdayOf, weekStartOf, yearsAgoExact } from "./dateUtils";
+import { formatMonthLabel, monthOf, monthsAgoExact, nowIsoLocal, pickDailyStable, seasonOf, timeOnly, toDateInputValue, weekdayOf, weekStartOf, yearsAgoExact } from "./dateUtils";
 import { PHOTO_BACKUP_README, cleanTag, formatShortDate, issueLabel, makeEntry, normalizeScratchItems, parseHours, validateImportedEntry } from "./diaryHelpers";
 import type { ImportIssue, ImportPreview, ImportSkip, ZipPhotoPayload } from "./diaryHelpers";
 import { Editor } from "./Editor";
@@ -14,6 +14,11 @@ import { entriesToMarkdown, entryHorensoToMarkdown, entryToMarkdown } from "./ma
 import { MemoryCard } from "./MemoryCard";
 import { MonthlyReviewHub } from "./PeriodReviewUI";
 import { normalizeMonthlyReview, normalizeWeeklyReview, periodContextForDate } from "./periodReviews";
+import { journeyDays, clampMonth, periodRange, rangeName } from "./journey";
+import type { JourneyMode } from "./journey";
+import { clearJourneyPrefs, loadJourneyMode, saveJourneyMode } from "./journeyPrefs";
+import { PhotoList } from "./PhotoList";
+import { clearThumbs, deleteThumbs, deleteUnreferencedThumbs } from "./thumbs";
 import { formatByteSize, makePhotoId, photoExtension, preparePhoto } from "./photos";
 import { ReadingView } from "./ReadingView";
 import { WelcomeCard } from "./WelcomeCard";
@@ -23,7 +28,17 @@ import { JourneyView } from "./JourneyView";
 import type { AppSettings, DiaryEntry, DiaryPhoto, MonthlyReview, SaveState, ScratchItem, TabKey, WeeklyReview } from "./types";
 import { createZipBlob, readZipEntries } from "./zip";
 import type { ZipInputFile } from "./zip";
-import { AppBar, AutoGrowTextarea, confirmUnsavedChanges } from "./ui";
+import { AppBar, AutoGrowTextarea, IconButton, Segmented, confirmUnsavedChanges } from "./ui";
+
+// 中身は毎回最新、参照は同じ関数。写真のマスを、ほかの状態が変わるたびに描き直さないため
+function useStableCallback<A extends unknown[]>(callback: (...args: A) => void): (...args: A) => void {
+  const latest = useRef(callback);
+  latest.current = callback;
+  return useRef((...args: A) => latest.current(...args)).current;
+}
+
+type ListView = "diary" | "photos";
+type ListConditions = { query: string; from: string; to: string; filterOpen: boolean; view: ListView };
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>(() => restoredTab(["today", "list", "journey"] as const, "today"));
@@ -33,8 +48,20 @@ export default function App() {
   const [showWelcome, setShowWelcome] = useState(false);
   const [weeklyReviews, setWeeklyReviews] = useState<WeeklyReview[]>([]);
   const [monthlyReviews, setMonthlyReviews] = useState<MonthlyReview[]>([]);
-  const [selectedReviewMonth, setSelectedReviewMonth] = useState(monthOf(toDateInputValue()));
   const [activeDate, setActiveDate] = useListState("diary.day", toDateInputValue, toDateInputValue());
+  // 日記タブで書いている日。過去の日記を読んだあと日記タブへ戻ったとき、読んでいた日の編集画面を出さないために分けて持つ
+  const [editDate, setEditDate] = useListState("diary.editDay", toDateInputValue, toDateInputValue());
+  const [today, setToday] = useState(() => toDateInputValue());
+  const [journeyMode, setJourneyMode] = useState<JourneyMode>(loadJourneyMode);
+  // あゆみで見ている月。null は「今月」（日付が変わっても今月に付いていく）
+  const [journeyMonth, setJourneyMonth] = useListState<string | null>("journey.month", null, null);
+  // 「目標と振り返り」の月。月の画面を再読込したときも、下で見ている月とそろえる
+  const [selectedReviewMonth, setSelectedReviewMonth] = useState(() => (journeyMode === "month" && journeyMonth) || monthOf(toDateInputValue()));
+  // 開いたまま日記を見に行って戻っても、同じ高さ・同じ位置に戻れるように、開閉をここで持つ
+  const [reviewsOpen, setReviewsOpen] = useState(false);
+  const [photoIds, setPhotoIds] = useState<ReadonlySet<string> | null>(null);
+  // 読む画面。from は戻る先、serial は開いた回（開くたびに上から見せる）、photoId は押した写真（最初に見せて、枠を付ける）
+  const [reading, setReading] = useState<{ from: "list" | "journey"; serial: number; date: string; photoId: string | null }>({ from: "list", serial: 0, date: "", photoId: null });
   const [entry, setEntry] = useState<DiaryEntry | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [saveError, setSaveError] = useState("");
@@ -59,6 +86,10 @@ export default function App() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
+  const [listView, setListView] = useState<ListView>("diary");
+  // あゆみから期間つきで開いた一覧。閉じたら、開く前の条件（saved）に戻す
+  const [linkedList, setLinkedList] = useState<{ serial: number; saved: ListConditions; from: string; to: string } | null>(null);
+  const listSerial = useRef(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [templateDraft, setTemplateDraft] = useState(DEFAULT_TEMPLATE);
   const [weeklyGoalTemplateDraft, setWeeklyGoalTemplateDraft] = useState(DEFAULT_WEEKLY_GOAL_TEMPLATE);
@@ -114,9 +145,9 @@ export default function App() {
       void requestPersist();
       // 写真の保存中にアプリを閉じた場合など、どの日記からも参照されていない画像を掃除する
       try {
-        await deleteUnreferencedPhotos(
-          new Set(loadedEntries.flatMap((item) => item.photos.map((photo) => photo.id))),
-        );
+        const referencedIds = new Set(loadedEntries.flatMap((item) => item.photos.map((photo) => photo.id)));
+        await deleteUnreferencedPhotos(referencedIds);
+        await deleteUnreferencedThumbs(referencedIds);
       } catch {
         // 掃除に失敗しても起動は続ける（次回起動時にもう一度試す）
       }
@@ -127,6 +158,24 @@ export default function App() {
   useEffect(() => {
     entryRef.current = entry;
   }, [entry]);
+
+  // 端末に画像がある写真のID（画像本体は読まない）。あゆみで、画像のない写真を選ばないため
+  useEffect(() => {
+    let cancelled = false;
+    getAllPhotoIds().then((ids) => { if (!cancelled) setPhotoIds(new Set(ids)); }).catch(() => { /* 分からないときは全部を候補にする */ });
+    return () => { cancelled = true; };
+  }, [photoStoreVersion]);
+
+  // 開いたまま日付が変わったとき、アプリに戻ってきたら今日を見直す（写真の日替わり・今月の比較）
+  useEffect(() => {
+    const update = () => { if (document.visibilityState === "visible") setToday(toDateInputValue()); };
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("focus", update);
+    return () => {
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("focus", update);
+    };
+  }, []);
 
   // 保存ボタンを置かない代わりに、アプリを閉じる・裏へ回すときは待たずに保存する
   const saveStateRef = useRef<SaveState>("idle");
@@ -381,6 +430,7 @@ export default function App() {
     }
     try {
       await deletePhoto(photo.id);
+      await deleteThumbs([photo.id]);
     } catch {
       // 画像の削除だけ失敗した場合は、次回起動時の掃除で消える
     }
@@ -399,15 +449,18 @@ export default function App() {
     setInitialBodyExpanded(false);
     setBodyOpenVersion((version) => version + 1);
     setActiveDate(date);
+    setEditDate(date);
     setTab("today");
   }
 
-  // 一覧・検索・グラフ・メモリーカードからの遷移は閲覧モードで開く
-  async function openDateForReading(date: string) {
-    if (date !== activeDate && !(await confirmUnsavedChanges())) return;
+  // 一覧・検索・あゆみ・メモリーカードからの遷移は閲覧モードで開く。
+  // 開いている日と同じ日でも、あゆみの目標が書きかけのことがあるので必ず確認を通す
+  async function openDateForReading(date: string, from: "list" | "journey" = reading.from, photoId: string | null = null) {
+    if (!(await confirmUnsavedChanges())) return;
     if (entry && (saveState === "dirty" || saveState === "error")) {
       if (!(await persistEntry(entry))) return;
     }
+    setReading((current) => ({ from, serial: current.serial + 1, date, photoId }));
     setEntryViewMode("read");
     setActiveDate(date);
     setTab("today");
@@ -415,6 +468,7 @@ export default function App() {
 
   // 閲覧モードから同じ日付の入力モードへ。振り返りを展開した状態で開く
   function startEditing() {
+    setEditDate(activeDate);
     setInitialBodyExpanded(true);
     setBodyOpenVersion((version) => version + 1);
     setEntryViewMode("edit");
@@ -482,6 +536,7 @@ export default function App() {
         // 消し残しは次回起動時の掃除で回収する
       }
     }
+    await deleteThumbs(removedPhotos.map((photo) => photo.id));
     setPhotoStoreVersion((version) => version + 1);
     await refreshEntries();
     setEntry(makeEntry(activeDate, settings));
@@ -520,6 +575,9 @@ export default function App() {
     });
   }, [entries, query, fromDate, toDate]);
 
+  const journeyDayList = useMemo(() => journeyDays(entries), [entries]);
+  const hasPhotos = useMemo(() => entries.some((item) => item.photos.length > 0), [entries]);
+  const shownListView: ListView = hasPhotos ? listView : "diary";
   // entries は日付降順なので先頭7件が直近
   const recentEntries = useMemo(() => entries.slice(0, 7), [entries]);
   // 最近の7件より前の日記を、月ごとにまとめる
@@ -719,6 +777,7 @@ export default function App() {
             typeof (rawSettings as Partial<AppSettings>).variableExpenseStartDay === "number"
               ? Math.min(31, Math.max(1, Math.round((rawSettings as Partial<AppSettings>).variableExpenseStartDay!)))
               : DEFAULT_SETTINGS.variableExpenseStartDay,
+          showAmountCalendar: (rawSettings as Partial<AppSettings>).showAmountCalendar !== false,
         }
       : null;
     if (settingsFound) {
@@ -979,6 +1038,12 @@ export default function App() {
     notify("週目標のテンプレートを保存しました");
   }
 
+  async function saveCalendarSetting(showAmountCalendar: boolean) {
+    const next = { ...settings, showAmountCalendar };
+    setSettings(next);
+    await saveSettings(next);
+  }
+
   async function closeSettings() {
     if (!(await confirmUnsavedChanges())) return;
     setTemplateDraft(settings.template);
@@ -1005,6 +1070,10 @@ export default function App() {
     await clearWeeklyReviews();
     await clearMonthlyReviews();
     await clearPhotos();
+    await clearThumbs();
+    clearJourneyPrefs();
+    setJourneyMode("year");
+    setJourneyMonth(null);
     setPhotoStoreVersion((version) => version + 1);
     await clearSettings();
     setSettings(DEFAULT_SETTINGS);
@@ -1017,22 +1086,110 @@ export default function App() {
     notify("全データを削除しました");
   }
 
+  // 日記タブへ。読むために開いた日ではなく、書いていた日を出す
+  function goToEditor() {
+    setEntryViewMode("edit");
+    setActiveDate(editDate);
+    setTab("today");
+  }
+
+  const thisMonth = monthOf(today);
+  const firstMonth = journeyDayList[0] && monthOf(journeyDayList[0].date) < thisMonth ? monthOf(journeyDayList[0].date) : thisMonth;
+  const shownJourneyMonth = clampMonth(journeyMonth ?? thisMonth, firstMonth, thisMonth);
+
+  // あゆみの月を動かすと「目標と振り返り」もその月にする（2026-12-22 本人決定 4B）。
+  // 書きかけがあれば先に確認し、やめたら上下とも元の月のまま。年の画面では目標の月を動かさない
+  async function moveJourney(nextMode: JourneyMode, nextMonth: string) {
+    const month = clampMonth(nextMonth, firstMonth, thisMonth);
+    if (nextMode === "month" && month !== selectedReviewMonth) {
+      if (!(await confirmUnsavedChanges())) return;
+      setSelectedReviewMonth(month);
+    }
+    setJourneyMonth(month === thisMonth ? null : month);
+    if (nextMode !== journeyMode) {
+      setJourneyMode(nextMode);
+      saveJourneyMode(nextMode);
+    }
+  }
+
+  // 月をまたいで開いたままだったとき、今月を見ていたなら目標の月も合わせる（書きかけがあれば動かさない）
+  const lastMonth = useRef(thisMonth);
+  useEffect(() => {
+    if (lastMonth.current === thisMonth) return;
+    if (selectedReviewMonth === lastMonth.current && !document.querySelector('[data-unsaved="true"]')) setSelectedReviewMonth(thisMonth);
+    lastMonth.current = thisMonth;
+  }, [thisMonth]);
+
+  // あゆみから、期間を決めて一覧を開く。今の条件は取っておく
+  async function openLinkedList(period: string, view: ListView) {
+    if (!(await confirmUnsavedChanges())) return;
+    const range = periodRange(period);
+    listSerial.current += 1;
+    setLinkedList({ serial: listSerial.current, saved: { query, from: fromDate, to: toDate, filterOpen, view: listView }, ...range });
+    setQuery("");
+    setFromDate(range.from);
+    setToDate(range.to);
+    setFilterOpen(false);
+    setListView(view);
+    setTab("list");
+  }
+  // 開いたあとに自分で検索語や期間を変えていたら、その条件を残す
+  function closeLinkedList() {
+    if (!linkedList) return;
+    if (query === "" && fromDate === linkedList.from && toDate === linkedList.to) {
+      const { saved } = linkedList;
+      setQuery(saved.query);
+      setFromDate(saved.from);
+      setToDate(saved.to);
+      setFilterOpen(saved.filterOpen);
+      setListView(saved.view);
+    }
+    setLinkedList(null);
+  }
+
+  const openFromJourney = useStableCallback((date: string, photoId?: string) => void openDateForReading(date, "journey", photoId ?? null));
+  const openFromPhotoList = useStableCallback((date: string, photoId?: string) => void openDateForReading(date, "list", photoId ?? null));
+  const openFromList = (date: string) => openDateForReading(date, "list");
+
   // 記録がある思い出だけを並べる
   const memoryItems: Array<{ label: string; entry: DiaryEntry }> = [];
   if (memoryCards.monthAgoEntry) memoryItems.push({ label: "1か月前", entry: memoryCards.monthAgoEntry });
   if (memoryCards.yearAgoEntry) memoryItems.push({ label: "1年前", entry: memoryCards.yearAgoEntry });
   if (memoryCards.seasonEntry) memoryItems.push({ label: `この季節（${memoryCards.season}）`, entry: memoryCards.seasonEntry });
 
-  const reselect = useNavigation(settingsOpen ? "settings" : tab === "today" && entryViewMode === "read" ? "reading" : tab,
-    tab === "today" ? null : () => afterDiscard(() => { setEntryViewMode("edit"); setTab("today"); }),
-    tab === "today" && entryViewMode === "read" ? "list" : tab);
+  // スクロール位置を分ける単位。一覧は日記・写真・あゆみから開いた回ごと、読む画面は開いた回ごと
+  const isReading = tab === "today" && entryViewMode === "read";
+  const page = settingsOpen ? "settings" : isReading ? `reading-${reading.serial}`
+    : tab === "list" ? `list-${linkedList?.serial ?? "own"}-${shownListView}` : tab;
+  const reselect = useNavigation(page,
+    tab === "today" ? null : () => afterDiscard(goToEditor),
+    isReading ? reading.from : tab);
+
+  // 写真から開いたときは、押した写真を画面の中ほどに出す。
+  // useNavigation が開いた画面を先頭へ戻すので、必ずその後ろに置く（同じ描画では書いた順に動く）。
+  // 別の日の本文がまだ出ている間は動かさず、日付と写真がそろったときに、開いた回につき1回だけ動かす。
+  // マスは画像を読む前から正方形の場所を取っているので、画像の読み込みは待たない
+  const shownPhotoSerial = useRef(0);
+  const shownEntryDate = entry?.date;
+  useLayoutEffect(() => {
+    if (!isReading || settingsOpen || !reading.photoId || shownPhotoSerial.current === reading.serial || shownEntryDate !== reading.date) return;
+    const tile = document.querySelector(".reading-screen .photo-tile.marked");
+    if (!tile) return;
+    tile.scrollIntoView({ block: "center" });
+    shownPhotoSerial.current = reading.serial;
+  }, [isReading, settingsOpen, reading, shownEntryDate]);
   const tabs: Array<{ key: TabKey; label: string; icon: IconName }> = [
     { key: "today", label: "日記", icon: "pencil" },
     { key: "list", label: "一覧", icon: "list" },
     { key: "journey", label: "あゆみ", icon: "chart" },
   ];
-  // 過去の日記を読んでいるあいだは、入口である「一覧」を選択中として見せる
-  const activeTab: TabKey = tab === "today" && entryViewMode === "read" ? "list" : tab;
+  // 過去の日記を読んでいるあいだは、開いた入口（一覧・あゆみ）を選択中として見せる
+  const activeTab: TabKey = isReading ? reading.from : tab;
+  const periodName = rangeName(fromDate, toDate, today);
+  const listCount = shownListView === "photos"
+    ? `${searchResults.reduce((sum, item) => sum + item.photos.length, 0)}枚`
+    : `${isSearching ? searchResults.length : entries.length}件`;
+  const nothingFound = isSearching && (shownListView === "photos" ? searchResults.every((item) => item.photos.length === 0) : searchResults.length === 0);
 
   return (
     <div className="app-shell">
@@ -1043,8 +1200,9 @@ export default function App() {
             <ReadingView
               entry={entry}
               exists={entryExists}
-              onMoveDate={openDateForReading}
-              onBack={() => afterDiscard(() => setTab("list"))}
+              onMoveDate={(date) => openDateForReading(date)}
+              onBack={() => afterDiscard(() => setTab(reading.from))}
+              markedPhotoId={reading.photoId}
               onStartEditing={startEditing}
               onExportMarkdown={exportEntryMarkdownWithoutSave}
               onExportHorenso={exportHorensoWithoutSave}
@@ -1084,9 +1242,10 @@ export default function App() {
         {!settingsOpen && tab === "list" && (
           <div className="screen">
             <AppBar>
+              {linkedList && <IconButton icon="arrow-left" label="戻る" onClick={() => { closeLinkedList(); setTab("journey"); }} />}
               <h1 className="app-bar-title">一覧</h1>
               <span className="spacer" />
-              {(!isSearching || searchResults.length > 0) && <span className="count nowrap">{isSearching ? searchResults.length : entries.length}件</span>}
+              {!nothingFound && <span className="count nowrap">{listCount}</span>}
               <button type="button" className="icon-btn" aria-label="設定" onClick={() => afterDiscard(() => setSettingsOpen(true))}><Icon name="settings" size={20} /></button>
             </AppBar>
 
@@ -1109,8 +1268,9 @@ export default function App() {
                   onClick={() => setFilterOpen((value) => !value)}
                 >
                   <Icon name="calendar" size={16} />
-                  期間
+                  {periodName ?? "期間"}
                 </button>
+                {(fromDate || toDate) && <IconButton icon="x" label="期間をクリア" onClick={() => { setFromDate(""); setToDate(""); }} />}
               </div>
               {filterOpen && (
                 <div className="search-date-row">
@@ -1122,36 +1282,25 @@ export default function App() {
                     終了日
                     <input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} />
                   </label>
-                  {(fromDate || toDate) && (
-                    <button
-                      className="text-toggle"
-                      type="button"
-                      onClick={() => {
-                        setFromDate("");
-                        setToDate("");
-                      }}
-                    >
-                      クリア
-                    </button>
-                  )}
                 </div>
               )}
+              {hasPhotos && <Segmented label="一覧の表示" value={shownListView} options={[["diary", "日記"], ["photos", "写真"]]} onChange={setListView} />}
 
-              {isSearching ? (
-                searchResults.length === 0 ? (
-                  <p className="empty">見つかりませんでした。<br />ことばを短くするか、期間を外してみてください。</p>
-                ) : (
+              {nothingFound ? (
+                <p className="empty">見つかりませんでした。<br />ことばを短くするか、期間を外してみてください。</p>
+              ) : shownListView === "photos" ? (
+                <PhotoList entries={searchResults} onOpen={openFromPhotoList} />
+              ) : isSearching ? (
                   <div className="card list-rows">
                     {searchResults.map((item) => (
                       <CompactEntryCard
                         entry={item}
                         key={item.id}
                         hits={buildSearchHits(item, query)}
-                        onOpen={openDateForReading}
+                        onOpen={openFromList}
                       />
                     ))}
                   </div>
-                )
               ) : (
                 <>
                   {entries.length === 0 ? (
@@ -1167,7 +1316,7 @@ export default function App() {
                         <h2 className="section-title">最近の日記</h2>
                         <div className="card list-rows">
                           {recentEntries.map((item) => (
-                            <CompactEntryCard entry={item} key={item.id} onOpen={openDateForReading} />
+                            <CompactEntryCard entry={item} key={item.id} onOpen={openFromList} />
                           ))}
                         </div>
                       </section>
@@ -1176,7 +1325,7 @@ export default function App() {
                           <h2 className="section-title">思い出</h2>
                           <div className="card list-rows">
                             {memoryItems.map((item) => (
-                              <MemoryCard entry={item.entry} key={item.label} label={item.label} onOpen={openDateForReading} />
+                              <MemoryCard entry={item.entry} key={item.label} label={item.label} onOpen={openFromList} />
                             ))}
                           </div>
                         </section>
@@ -1186,7 +1335,7 @@ export default function App() {
                           <h2 className="section-title">{formatMonthLabel(group.month)}</h2>
                           <div className="card list-rows">
                             {group.items.map((item) => (
-                              <CompactEntryCard entry={item} key={item.id} onOpen={openDateForReading} />
+                              <CompactEntryCard entry={item} key={item.id} onOpen={openFromList} />
                             ))}
                           </div>
                         </section>
@@ -1199,8 +1348,10 @@ export default function App() {
           </div>
         )}
 
-        {!settingsOpen && tab === "journey" && <JourneyView entries={entries} today={toDateInputValue()} onOpenSettings={() => afterDiscard(() => setSettingsOpen(true))} onOpenMonth={(month) => afterDiscard(() => { setTab("list"); setQuery(""); setFromDate(`${month}-01`); setToDate(addDays(`${addMonths(month, 1)}-01`, -1)); setFilterOpen(true); })}>
-          <MonthlyReviewHub selectedMonth={selectedReviewMonth} onMonthChange={setSelectedReviewMonth} weeklyReviews={weeklyReviews} monthlyReviews={monthlyReviews} onSaveWeekly={persistWeeklyReview} onSaveMonthly={persistMonthlyReview} weeklyGoalTemplate={settings.weeklyGoalTemplate} />
+        {!settingsOpen && tab === "journey" && <JourneyView days={journeyDayList} today={today} mode={journeyMode} month={shownJourneyMonth} photoIds={photoIds} showCalendar={settings.showAmountCalendar}
+          onModeChange={(mode) => void moveJourney(mode, shownJourneyMonth)} onMonthChange={(month) => void moveJourney(journeyMode, month)}
+          onOpenSettings={() => afterDiscard(() => setSettingsOpen(true))} onOpenList={(period, view) => void openLinkedList(period, view)} onOpenDate={openFromJourney}>
+          <MonthlyReviewHub open={reviewsOpen} onOpenChange={setReviewsOpen} selectedMonth={selectedReviewMonth} onMonthChange={setSelectedReviewMonth} weeklyReviews={weeklyReviews} monthlyReviews={monthlyReviews} onSaveWeekly={persistWeeklyReview} onSaveMonthly={persistMonthlyReview} weeklyGoalTemplate={settings.weeklyGoalTemplate} />
         </JourneyView>}
 
         {settingsOpen && (
@@ -1211,6 +1362,19 @@ export default function App() {
             </AppBar>
 
             <div className="screen-body">
+              <section className="list-section">
+                <h2 className="section-title">あゆみ</h2>
+                <div className="card list-rows">
+                  <label className="row-btn switch-row">
+                    <span className="row-main">
+                      <span className="row-title">書いた量のカレンダー</span>
+                      <span className="row-sub">月の画面に、書いた量を色の濃さで出します</span>
+                    </span>
+                    <input className="switch" type="checkbox" role="switch" checked={settings.showAmountCalendar} onChange={(event) => void saveCalendarSetting(event.target.checked)} />
+                  </label>
+                </div>
+              </section>
+
               <section className="list-section">
                 <h2 className="section-title">振り返りの見出し</h2>
                 <details className="card details">
@@ -1564,13 +1728,15 @@ export default function App() {
             type="button"
             onClick={() => {
               if (item.key === activeTab) {
-                if (tab === "today" && entryViewMode === "edit") window.scrollTo({ top: 0, behavior: "smooth" });
+                // 一覧はあゆみへの「戻る」を出していることがある。同じタブを押したときは先頭へ動かすだけにする
+                if (tab === "list" || (tab === "today" && entryViewMode === "edit")) window.scrollTo({ top: 0, behavior: "smooth" });
                 else reselect();
                 return;
               }
               afterDiscard(() => {
-                if (item.key === "today") setEntryViewMode("edit");
-                setTab(item.key);
+                if (item.key !== "list") closeLinkedList();
+                if (item.key === "today") goToEditor();
+                else setTab(item.key);
               });
             }}
           >

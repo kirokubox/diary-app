@@ -122,12 +122,21 @@ export function hashString(text: string): number {
   return hash;
 }
 
+// hashString は末尾だけ違う文字列（同じ月の日付など）だと、結果がほぼ日付順に並ぶ。
+// 日替わりで選ぶときは、よく混ぜたこちらを使う（混ぜないと毎日「月末」が選ばれる）
+export function mixedHash(text: string): number {
+  let hash = hashString(text);
+  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
+  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+  return (hash ^ (hash >>> 16)) >>> 0;
+}
+
 // dayKeyが同じ間は同じ1件を返す。候補の増減があっても他の候補の選択がズレにくい
 export function pickDailyStable<T>(items: T[], keyOf: (item: T) => string, dayKey: string): T | null {
   let best: T | null = null;
   let bestHash = -1;
   for (const item of items) {
-    const itemHash = hashString(`${dayKey}|${keyOf(item)}`);
+    const itemHash = mixedHash(`${dayKey}|${keyOf(item)}`);
     if (itemHash > bestHash) {
       bestHash = itemHash;
       best = item;

@@ -33,7 +33,7 @@ export function formatByteSize(byteSize: number): string {
 
 // createImageBitmap の imageOrientation でEXIFの向きを適用してから描画する。
 // 使えない環境では img 要素にフォールバックする
-async function decodeImage(file: File): Promise<DecodedImage> {
+export async function decodeImage(file: Blob): Promise<DecodedImage> {
   if (typeof createImageBitmap === "function") {
     try {
       const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -66,6 +66,15 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number):
   return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), type, quality));
 }
 
+// WebP。使えない環境ではJPEG
+export async function encodeCanvas(canvas: HTMLCanvasElement): Promise<Blob> {
+  const webp = await canvasToBlob(canvas, "image/webp", PHOTO_WEBP_QUALITY);
+  const blob =
+    webp && webp.type === "image/webp" ? webp : await canvasToBlob(canvas, "image/jpeg", PHOTO_JPEG_QUALITY);
+  if (!blob || blob.size === 0) throw new Error("画像を変換できませんでした。");
+  return blob;
+}
+
 // 選んだ画像を長辺 PHOTO_MAX_EDGE まで縮小し、WebP（不可ならJPEG）へ再エンコードする。
 // canvasへ描き直すため、EXIF（撮影場所などのメタデータ）は結果に残らない
 export async function preparePhoto(file: File): Promise<PreparedPhoto> {
@@ -86,10 +95,7 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
     const context = canvas.getContext("2d");
     if (!context) throw new Error("画像を変換できませんでした。");
     context.drawImage(decoded.source, 0, 0, width, height);
-    const webp = await canvasToBlob(canvas, "image/webp", PHOTO_WEBP_QUALITY);
-    const blob =
-      webp && webp.type === "image/webp" ? webp : await canvasToBlob(canvas, "image/jpeg", PHOTO_JPEG_QUALITY);
-    if (!blob || blob.size === 0) throw new Error("画像を変換できませんでした。");
+    const blob = await encodeCanvas(canvas);
     return { blob, width, height, mimeType: blob.type || "image/jpeg" };
   } finally {
     decoded.release();

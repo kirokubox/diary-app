@@ -1,6 +1,6 @@
 import type { AppSettings, Energy, Mood } from "./types";
 
-export const APP_VERSION = "3.4.0";
+export const APP_VERSION = "3.5.0";
 
 // 標準：事実・感情・振り返りを分けて書く形（作者が使っている形）
 export const DEFAULT_TEMPLATE = `■1. 今日の事実
@@ -102,4 +102,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   dayBoundaryTime: "05:00",
   variableExpenseBudget: 110000,
   variableExpenseStartDay: 25,
+  showAmountCalendar: true,
 };

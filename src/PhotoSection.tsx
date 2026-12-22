@@ -14,6 +14,7 @@ export function PhotoSection({
   notice,
   onAddFiles,
   onDeletePhoto,
+  markedPhotoId,
 }: {
   photos: DiaryPhoto[];
   editable: boolean;
@@ -21,6 +22,8 @@ export function PhotoSection({
   notice?: string;
   onAddFiles?: (files: File[]) => void | Promise<void>;
   onDeletePhoto?: (photo: DiaryPhoto) => Promise<boolean>;
+  /** 写真から日記を開いたとき、押した写真に枠を付ける。その位置まで動かすのは App（先頭へ戻す処理のあとに行うため） */
+  markedPhotoId?: string | null;
 }) {
   const { urls, missingIds } = usePhotoUrls(photos);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
@@ -41,7 +44,7 @@ export function PhotoSection({
           {photos.map((photo, index) => (
             <li key={photo.id}>
               <button
-                className="photo-tile"
+                className={photo.id === markedPhotoId ? "photo-tile marked" : "photo-tile"}
                 type="button"
                 disabled={!urls[photo.id]}
                 onClick={() => setViewerIndex(index)}

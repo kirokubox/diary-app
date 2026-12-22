@@ -15,6 +15,7 @@ export function ReadingView({
   onOpenSettings,
   weeklyReview,
   monthlyReview,
+  markedPhotoId,
 }: {
   entry: DiaryEntry;
   exists: boolean;
@@ -26,6 +27,7 @@ export function ReadingView({
   onOpenSettings: () => void;
   weeklyReview?: WeeklyReview;
   monthlyReview?: MonthlyReview;
+  markedPhotoId?: string | null;
 }) {
   return (
     <div className="screen reading-screen">
@@ -60,7 +62,7 @@ export function ReadingView({
             </button>
           </div>
         ) : (
-          <EntryReadOnlyContent entry={entry} />
+          <EntryReadOnlyContent entry={entry} markedPhotoId={markedPhotoId} />
         )}
       </div>
     </div>

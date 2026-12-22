@@ -72,6 +72,7 @@ function normalizeSettings(settings: Partial<AppSettings> | undefined): AppSetti
       typeof settings?.variableExpenseStartDay === "number" && settings.variableExpenseStartDay >= 1 && settings.variableExpenseStartDay <= 31
         ? Math.round(settings.variableExpenseStartDay)
         : DEFAULT_SETTINGS.variableExpenseStartDay,
+    showAmountCalendar: settings?.showAmountCalendar !== false,
   };
 }
 

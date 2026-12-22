@@ -1740,3 +1740,57 @@ button.journey-col:focus-visible { outline: 2px solid var(--kb-accent); outline-
 
 /* 端末内の記録を閲覧・入力中に、引っ張り操作で再読み込みしない */
 html { overscroll-behavior-y: none; }
+
+/* ---------- あゆみの月・年、写真（v3.5.0） ---------- */
+.segmented { display: flex; padding: 3px; border-radius: var(--kb-radius-m); background: var(--kb-line); }
+.segmented button { flex: 1; min-height: var(--kb-tap); border-radius: 9px; color: var(--kb-text-2); font-size: var(--kb-fs-m); }
+.segmented button.on { background: var(--kb-surface); color: var(--kb-accent-strong); font-weight: 700; }
+
+/* 位置は JourneyView が合わせる。ブラウザの自動補正と二重に動かさない */
+.journey-screen { overflow-anchor: none; }
+.journey-period { display: grid; gap: var(--kb-space-1); }
+.journey-nav { position: relative; display: flex; align-items: center; justify-content: center; }
+.journey-nav strong { min-width: 7.5em; text-align: center; font-size: var(--kb-fs-l); }
+.journey-nav .icon-btn:disabled { opacity: 0.3; }
+.journey-now { position: absolute; right: 0; }
+.journey-card > .journey-stats:first-child { margin-top: 0; }
+.journey-compare { margin: 6px 0 0; color: var(--kb-text-2); font-size: var(--kb-fs-xs); }
+.journey-card > .text-toggle { min-height: var(--kb-tap); margin-bottom: -10px; }
+.journey-head { display: flex; align-items: center; min-height: var(--kb-tap); margin: -10px 0 0; }
+.journey-head h2 { flex: 1; margin: 0; }
+.head-btn { display: inline-flex; align-items: center; gap: 3px; min-height: var(--kb-tap); padding: 0 var(--kb-space-2); color: var(--kb-accent-strong); font-size: var(--kb-fs-s); font-weight: 600; white-space: nowrap; }
+.head-btn:last-child { margin-right: calc(-1 * var(--kb-space-2)); }
+.journey-none { margin: 0; color: var(--kb-text-2); font-size: var(--kb-fs-s); }
+button.journey-col:disabled { cursor: default; opacity: 1; }
+
+.photo-thumb, .photo-blank { position: relative; padding: 0; }
+.photo-blank { border: 1px dashed var(--kb-line-strong); }
+.photo-thumb-label { position: absolute; left: 5px; bottom: 5px; padding: 1px 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.58); color: #fff; font-size: var(--kb-fs-xs); line-height: 1.4; white-space: nowrap; }
+.photo-blank .photo-thumb-label { background: none; color: var(--kb-text-2); }
+.photo-tile.marked { outline: 3px solid var(--kb-accent); outline-offset: 1px; }
+
+.amount-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: var(--kb-space-1) -2px 0; }
+.amount-weekday { padding-bottom: 2px; color: var(--kb-text-2); font-size: var(--kb-fs-xs); text-align: center; }
+/* 隙間もマスの中に入れて、押せる範囲を44pxにする */
+.amount-day { display: block; min-width: 0; height: var(--kb-tap); padding: 2px; }
+.amount-day > span { display: grid; place-items: center; height: 100%; border-radius: 6px; font-size: var(--kb-fs-s); font-weight: 400; }
+.amount-day.none > span { background: var(--kb-surface-2); color: var(--kb-text-2); }
+.amount-day.future > span { background: none; color: var(--kb-text-3); }
+.level-1 > span, i.level-1 { background: #d8e6eb; }
+.level-2 > span, i.level-2 { background: #a9c6d1; }
+.level-3 > span, i.level-3 { background: #54798a; }
+.level-4 > span, i.level-4 { background: #274a58; }
+.level-1 > span, .level-2 > span { color: var(--kb-text); }
+.level-3 > span, .level-4 > span { color: #fff; }
+.photo-only > span, i.photo-only { border: 1px solid var(--kb-accent); }
+.amount-legend { display: flex; align-items: center; gap: 4px; margin-top: 6px; color: var(--kb-text-2); font-size: var(--kb-fs-xs); }
+.amount-legend i { width: 12px; height: 12px; border-radius: 3px; }
+.amount-legend-photo { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+
+.search-row > .icon-btn { margin-left: calc(-1 * var(--kb-space-2)); }
+.switch-row { cursor: pointer; }
+.switch-row .row-main { flex: 1; min-width: 0; }
+.switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 46px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 14px; background: var(--kb-line-strong); transition: background var(--kb-dur); cursor: pointer; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25); transition: transform var(--kb-dur); }
+.switch:checked { background: var(--kb-accent); }
+.switch:checked::after { transform: translateX(18px); }

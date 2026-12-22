@@ -22,6 +22,24 @@ export function IconButton({
   );
 }
 
+// 画面の中の切り替え（「月｜年」「日記｜写真」）
+export function Segmented<T extends string>({ label, value, options, onChange }: {
+  label: string;
+  value: T;
+  options: ReadonlyArray<readonly [T, string]>;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map(([key, text]) => (
+        <button key={key} type="button" className={value === key ? "on" : ""} aria-pressed={value === key} onClick={() => { if (value !== key) onChange(key); }}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // 「◀ 日付 ▶ 今日」。日付の文字を押すとブラウザ標準の日付選択が開く。
 // 「今日」は今日以外の日を開いているときだけ出す（過去の日記を読んだあと・前日の振り返りを追記したあとに戻る用）
 export function DateSwitcher({ date, onMove }: { date: string; onMove: (date: string) => void | Promise<void> }) {

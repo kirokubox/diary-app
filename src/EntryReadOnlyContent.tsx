@@ -7,7 +7,7 @@ import type { DiaryEntry } from "./types";
 
 // 閲覧画面と入力画面内の「過去の日記」で共有する、日記本文の読み取り専用表示。
 // 並び順や写真ビューアを1か所に保ち、表示場所ごとの差が生まれないようにする。
-export function EntryReadOnlyContent({ entry }: { entry: DiaryEntry }) {
+export function EntryReadOnlyContent({ entry, markedPhotoId }: { entry: DiaryEntry; markedPhotoId?: string | null }) {
   const [showEmpty, setShowEmpty] = useState(false);
   useEffect(() => setShowEmpty(false), [entry.id]);
   const scratchText = entry.scratch.trim();
@@ -65,7 +65,7 @@ export function EntryReadOnlyContent({ entry }: { entry: DiaryEntry }) {
         </section>
       )}
 
-      {entry.photos.length > 0 && <PhotoSection photos={entry.photos} editable={false} />}
+      {entry.photos.length > 0 && <PhotoSection key={entry.id} photos={entry.photos} editable={false} markedPhotoId={markedPhotoId} />}
 
       {sortedScratchItems.length > 0 && (
         <section className="reading-section">

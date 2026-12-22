@@ -303,6 +303,8 @@ function ReviewAccordion({
 }
 
 export function MonthlyReviewHub({
+  open,
+  onOpenChange: setOpen,
   selectedMonth,
   onMonthChange,
   weeklyReviews,
@@ -311,6 +313,8 @@ export function MonthlyReviewHub({
   onSaveMonthly,
   weeklyGoalTemplate,
 }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   selectedMonth: string;
   onMonthChange: (month: string) => void;
   weeklyReviews: WeeklyReview[];
@@ -322,8 +326,6 @@ export function MonthlyReviewHub({
   const monthReview = monthlyReviews.find((item) => item.month === selectedMonth);
   const weeks = useMemo(() => weekStartsEndingInMonth(selectedMonth), [selectedMonth]);
   const monthLabel = formatMonthLabel(selectedMonth);
-  // 一覧では日記を先に見せたいので、目標と振り返りは閉じた状態から始める
-  const [open, setOpen] = useState(false);
   const afterDiscard = (action: () => void) => { void confirmUnsavedChanges().then((confirmed) => { if (confirmed) action(); }); };
 
   return (
@@ -354,7 +356,9 @@ export function MonthlyReviewHub({
             <IconButton icon="chevron-right" label="次の月" onClick={() => afterDiscard(() => onMonthChange(addMonths(selectedMonth, 1)))} />
           </div>
           <div className="period-record-list">
+            {/* 月ごとに作り直す。作り直さないと、どちらの月も空のとき前の月の下書きが残り、別の月へ保存される */}
             <ReviewAccordion
+              key={selectedMonth}
               label="月の目標・テーマと振り返り"
               goalTheme={monthReview?.goalTheme ?? ""}
               reflection={monthReview?.reflection ?? ""}
